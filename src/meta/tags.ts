@@ -1,5 +1,5 @@
 /**
- * Minimal tag readers for the now-playing card: ID3v2.2–2.4 and ID3v1 (MP3), MP4/M4A `ilst` atoms,
+ * Minimal tag readers for the now-playing card: ID3v2.2 to 2.4 and ID3v1 (MP3), MP4/M4A `ilst` atoms,
  * and FLAC Vorbis comments + PICTURE blocks. No dependencies; never throws.
  */
 export interface Picture {

@@ -4,13 +4,13 @@
  * late: hold the dimension ladder through a build, raise tension, count the drop in, and hard-cut to
  * Static Bloom on the exact beat of the drop. After the drop it follows the section labels.
  *
- * Pure and deterministic given the sequence of positions it's fed — the drop cut is edge-triggered
+ * Pure and deterministic given the sequence of positions it's fed: the drop cut is edge-triggered
  * (fires once, on the first frame at or past the drop) so it's unit-tested frame by frame. The host
  * (src/app.ts) owns the song clock and applies these directives to the DimensionDirector and Stage.
  */
 import type { SectionKind, TrackAnalysis } from '../library/types';
 
-/** Static Bloom is dimension 3 — the drop lands here. */
+/** Static Bloom is dimension 3: the drop lands here. */
 export const DROP_DIM = 3;
 
 /** Where each section kind sits on the dimension ladder (Inkfall 0 … Static Bloom 3). */
@@ -32,7 +32,7 @@ export interface ScriptFrame {
   active: boolean;
   /** Dimension the ladder should hold/move to (0..3). */
   targetDim: number;
-  /** Hard-cut to Static Bloom this frame — the drop landed. Edge-triggered: true on one frame only. */
+  /** Hard-cut to Static Bloom this frame: the drop landed. Edge-triggered: true on one frame only. */
   cut: boolean;
   /** Build tension, 0..1 (drives the camera push-in and misregistration). */
   tension: number;

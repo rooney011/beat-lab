@@ -3,7 +3,7 @@
  *
  * Essentia.js extracts MusiCNN mel-spectrogram patches; four pre-trained MusiCNN-MSD classifiers
  * (happy / sad / aggressive / relaxed) run on TensorFlow.js's WASM backend. Everything is loaded
- * from /models on this origin — nothing is fetched from a third party.
+ * from /models on this origin: nothing is fetched from a third party.
  *
  * Protocol (main thread -> worker): { type:'pcm', reqId, channels:[Float32Array], sampleRate }
  *                  (worker -> main): { type:'ready' }

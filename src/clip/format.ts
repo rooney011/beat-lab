@@ -10,7 +10,7 @@ export type ClipAspect = '9:16' | '1:1';
 /**
  * Candidate recording types, most shareable first. Safari records MP4; Chrome can too but H.264/AAC
  * depend on the OS (audio may fall back to Opus); Firefox only does WebM. `ClipStudio` passes
- * `MediaRecorder.isTypeSupported` and takes the first that's accepted (or '' — let the browser decide).
+ * `MediaRecorder.isTypeSupported` and takes the first that's accepted (or '': let the browser decide).
  */
 export const CLIP_TYPES = [
   'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
@@ -32,7 +32,7 @@ export function extForType(mime: string): string {
   return 'webm';
 }
 
-/** WebM won't post to some social apps — tell the user when that's what they got. */
+/** WebM won't post to some social apps: tell the user when that's what they got. */
 export function isWebm(mime: string): boolean {
   return mime.includes('webm');
 }

@@ -26,7 +26,7 @@ const copyInto = (dst: Float32Array | undefined, src: Float32Array): Float32Arra
 
 /**
  * A delay line for analysis frames, so the picture can be held back to match audio output latency
- * (Bluetooth headphones are often 150–250 ms late).
+ * (Bluetooth headphones are often 150-250 ms late).
  *
  * Every frame stores a snapshot; the renderer gets the newest one that is at least `delayMs` old.
  * Beat, snare and spark flags from snapshots skipped over are merged in, so no hit is ever lost.

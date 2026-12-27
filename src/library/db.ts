@@ -4,8 +4,8 @@ import type { Cover, LinkedFolder, PersistedPlayState, Track, TrackAnalysis } fr
 /**
  * The library's IndexedDB. Tracks, deduplicated covers and linked-folder handles each get a store;
  * `blobs` holds imported audio when OPFS is unavailable (see files.ts). `analysis` holds the Phase 2
- * per-track beat/section/drop/key result, keyed by track id. Grouping and sorting are done in memory
- * — a few thousand tracks filter in milliseconds — so no indexes are needed yet.
+ * per-track beat/section/drop/key result, keyed by track id. Grouping and sorting are done in memory:
+ * a few thousand tracks filter in milliseconds, so no indexes are needed yet.
  */
 interface LibraryDB extends DBSchema {
   tracks: { key: string; value: Track };

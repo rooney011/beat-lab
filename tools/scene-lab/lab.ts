@@ -135,7 +135,7 @@ class SongInput {
     return !!this.el && !this.el.paused;
   }
 
-  /** Current playback position in seconds (0 when nothing is loaded) — the annotation timestamp. */
+  /** Current playback position in seconds (0 when nothing is loaded): the annotation timestamp. */
   get currentTime(): number {
     return this.el?.currentTime ?? 0;
   }

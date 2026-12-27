@@ -1,6 +1,6 @@
 /**
- * The background analysis queue: which track to analyse next, and in what order. Pure state — the
- * decode, the worker and IndexedDB live in the runner (src/library/analysis.ts) — so the ordering
+ * The background analysis queue: which track to analyse next, and in what order. Pure state: the
+ * decode, the worker and IndexedDB live in the runner (src/library/analysis.ts), so the ordering
  * is unit-tested without touching audio. See docs/ROADMAP.md §2.1.
  *
  * Priority: the playing track first (so its result is ready soonest), then the upcoming queue in
@@ -14,7 +14,7 @@ export interface WorklistContext {
   playingId: string | null;
   /** Upcoming queue order (the next tracks), second priority. */
   queued: readonly string[];
-  /** True when the track already has an up-to-date result (or was tried and failed) — skip it. */
+  /** True when the track already has an up-to-date result (or was tried and failed): skip it. */
   done: (id: string) => boolean;
 }
 

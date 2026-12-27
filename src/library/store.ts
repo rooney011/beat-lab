@@ -365,7 +365,7 @@ export interface TransitionLink {
 /** What the host app provides so the library queue can drive the deck engine. */
 export interface Transport {
   /**
-   * `focus` brings the Now Playing stage forward — set only for an explicit pick, not auto-advance.
+   * `focus` brings the Now Playing stage forward; set only for an explicit pick, not auto-advance.
    * When `transition` is given, the hand-off is beat-matched instead of a plain crossfade.
    */
   play(
@@ -560,7 +560,7 @@ export async function playTrack(track: Track, contextIds?: string[]): Promise<vo
   await playCurrent(0, true);
 }
 
-/** Play a whole list shuffled now — the album/artist "Shuffle" button; turns the shuffle toggle on. */
+/** Play a whole list shuffled now (the album/artist "Shuffle" button); turns the shuffle toggle on. */
 export async function shufflePlay(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const start = ids[Math.floor(Math.random() * ids.length)];
@@ -753,7 +753,7 @@ export function setAnalysisBusy(on: boolean): void {
 }
 
 // One runner for the whole library: it analyses the playing track first, then the upcoming queue,
-// then everything else, over idle time. "One decode, two results" — the beat grid / sections / drops
+// then everything else, over idle time. "One decode, two results": the beat grid / sections / drops
 // / key land in the analysis store, and the loudness from the same pass is stored on the track and
 // applied live as the trim when it's the playing track.
 const analysisRunner = new AnalysisRunner({

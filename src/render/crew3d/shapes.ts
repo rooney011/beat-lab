@@ -1,6 +1,6 @@
 /**
  * Geometry helpers for the 3D ink crew: small primitives, a baker that merges them into one mesh per
- * bone, and a "loft" — a limb re-skinned along a moving curve every frame. Everything shares one vinyl
+ * bone, and a "loft": a limb re-skinned along a moving curve every frame. Everything shares one vinyl
  * material with per-vertex colour and roughness, so a whole character is about a dozen draw calls.
  */
 import {

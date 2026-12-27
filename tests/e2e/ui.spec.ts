@@ -298,7 +298,7 @@ test('on-device model: the AI mood read takes over for a file', async ({ page },
   await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
   await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
   // The quick rule-based read lands first; the model (running under the /workers/ CSP, which grants
-  // eval) then takes over — proof the worker-scoped exception works while the page stays strict.
+  // eval) then takes over. This is proof the worker-scoped exception works while the page stays strict.
   await expect(page.locator('#npChips')).toContainText('Mood · AI', { timeout: 60_000 });
   await expect.poll(() => read(page, 'a.state.aiActive')).toBe(true);
   await expect.poll(() => read(page, 'a.aiRead ? a.aiRead.inferenceMs >= 0 : false')).toBe(true);

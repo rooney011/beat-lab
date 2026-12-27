@@ -140,7 +140,7 @@ describe('enqueue and clear', () => {
 });
 
 describe('shuffle', () => {
-  it('is a permutation (Fisher–Yates)', () => {
+  it('is a permutation (Fisher-Yates)', () => {
     const out = shuffle(IDS, rng(7));
     expect([...out].sort()).toEqual([...IDS].sort());
   });

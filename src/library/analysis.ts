@@ -3,7 +3,7 @@
  * the main thread, down-mix to mono and down-sample to 22 050 Hz, hand the samples to the pure
  * analysis worker, and persist the returned TrackAnalysis (beat grid, downbeats, energy, sections,
  * drops, key) plus its loudness through the injected callback. The playing track goes first, then
- * the upcoming queue, then the rest of the library — see src/analysis/queue.ts.
+ * the upcoming queue, then the rest of the library; see src/analysis/queue.ts.
  *
  * It pauses while the tab is hidden, and while an injected `isBusy()` says the render thread is
  * under load (on phones the host sets this while Now Playing is drawing), so analysis never fights
@@ -26,7 +26,7 @@ const DECODE_RATE = 22_050;
 export interface AnalysisDeps {
   /** Resolve a track's audio file (linked folder, OPFS or blob store); null when unavailable. */
   getFile: (track: Track) => Promise<File | null>;
-  /** A result landed — persist the analysis + loudness, and apply the trim if the track is playing. */
+  /** A result landed: persist the analysis + loudness, and apply the trim if the track is playing. */
   onResult: (track: Track, analysis: TrackAnalysis, loudness: LoudnessResult) => void;
   /** The render thread is under load; hold off starting the next job. */
   isBusy: () => boolean;
@@ -51,7 +51,7 @@ export class AnalysisRunner {
   private byId = new Map<string, Track>();
   /** trackId → stored version; a track is done when its version is current. */
   private analysed = new Map<string, number>();
-  /** Ids tried this session that failed to decode/analyse — skip so the loop can't spin on them. */
+  /** Ids tried this session that failed to decode/analyse: skip so the loop can't spin on them. */
   private readonly failed = new Set<string>();
   private decodeCtx: OfflineAudioContext | null = null;
   private ready = false;

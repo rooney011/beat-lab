@@ -54,7 +54,8 @@ export const DEFAULT_FX: FxFlags = {
   stamps: true,
   lyrics: true,
   dancers: true,
-  glitch: true,
+  // Off unless asked for, and named afresh: it used to be `glitch`, saved as on for everyone.
+  slices: false,
   grain: true,
 };
 

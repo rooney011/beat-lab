@@ -151,7 +151,7 @@ export class App {
   readonly cover = new CoverArt();
   readonly lyrics = new LyricsCaption();
   readonly stats = { beats: 0, strong: 0, snares: 0, intensity: 0 };
-  /** Plays the stage from the track's analysis — builds tension, cuts to Static Bloom on the drop. */
+  /** Plays the stage from the track's analysis: builds tension, cuts to Static Bloom on the drop. */
   readonly script = new ScriptDirector();
   /** The playing track's analysis (pushed by the library controller); null for live/unanalysed. */
   private analysis: TrackAnalysis | null = null;
@@ -171,6 +171,8 @@ export class App {
   dockShare = 0;
   /** The part of it that stays when the controls hide (the bottom tab bar on small screens). */
   tabShare = 0;
+  /** Share of the stage height behind the buttons along the top. */
+  topShare = 0;
 
   private readonly strip: BandStrip;
   private playback: PlaybackEngine | null = null;
@@ -583,6 +585,7 @@ export class App {
       s: { ...st, layout: 'mobile', strict: true },
       wipe: () => null,
       inset: studio.captionShare,
+      top: 0,
     };
     studio.renderFrame(clipFrame, t);
   }
@@ -883,7 +886,7 @@ export class App {
         this.setLyrics(lines, 'LRCLIB');
         void this.fitLyrics(lines, true, ac.signal);
         if (this.watching)
-          this.toast('Synced lyrics: ' + (hit.artistName ? hit.artistName + ' — ' : '') + (hit.trackName || q.title));
+          this.toast('Synced lyrics: ' + (hit.trackName || q.title) + (hit.artistName ? ' by ' + hit.artistName : ''));
       } else {
         this.set({ lyricSrc: '' });
         if (this.watching) this.toast('No synced lyrics found. Drop the song with its .lrc file.', 'warn');
@@ -1056,6 +1059,7 @@ export class App {
       wipe: (ms) => this.director.advanceWipe(t, ms),
       envelope: this.features.sinT[0],
       inset: this.stageInset(st),
+      top: st.clean || st.idle ? 0 : this.topShare,
       drawLyrics: (c, D, k, kick) => {
         if (songT < 0 || !this.lyrics.active) return;
         this.lyrics.draw({

@@ -30,7 +30,7 @@ const FX_ITEMS: [keyof FxFlags, string, string][] = [
   ['dancers', 'Ink crew', 'Six 3D characters that dance to the beat and the mood.'],
   ['letters', 'Sound lettering', 'Comic sound words on the biggest hits.'],
   ['stamps', 'Impact stamps', 'Shapes, ink splats and streaks on hits.'],
-  ['glitch', 'Slice glitch', 'Static Bloom only.'],
+  ['slices', 'Torn scenery', 'Rips the background into strips on big hits. Static Bloom only.'],
   ['grain', 'Grain', 'Paper texture over the stage.'],
 ];
 
@@ -414,7 +414,7 @@ export class Shell {
     const btnPlay = byId('btnPlay');
     attr(btnPlay, 'aria-label', s.playing ? 'Pause' : 'Play');
     attr(byId('playIcon'), 'd', s.playing ? ICONS.pause : ICONS.play);
-    text(byId('timeL'), s.timeL || '—');
+    text(byId('timeL'), s.timeL || '-');
     text(byId('timeR'), s.timeR);
     const isFile = s.source === 'file';
     byId('scrubWrap').hidden = !isFile;
@@ -547,7 +547,7 @@ export class Shell {
     }
   }
 
-  /** Tell the stage how much of it the player bar and tab bar cover, so the band stands above them. */
+  /** Tell the stage how much of it the bars cover, so the band stands above them and close-ups clear the top one. */
   private measure(): void {
     const H = this.root.clientHeight || 1;
     const nav = byId('nav');
@@ -557,6 +557,8 @@ export class Shell {
     this.app.dockShare = this.np.offsetHeight ? Math.max(tabs, share(top)) : tabs;
     this.root.style.setProperty('--dock', `${Math.round(H * this.app.dockShare)}px`);
     this.app.tabShare = tabs;
+    const bar = document.querySelector('.pos-top')?.getBoundingClientRect();
+    this.app.topShare = bar?.height ? Math.min(0.3, (bar.bottom + 8) / H) : 0;
     // Messages stand on whichever player is showing.
     const mini = byId('mini');
     const over = mini.offsetHeight ? share(mini.getBoundingClientRect().top) : this.app.dockShare;
@@ -905,7 +907,7 @@ export class Shell {
           ms.setPositionState({ duration: s.scrubMax, position: Math.min(s.scrub, s.scrubMax), playbackRate: 1 });
         else ms.setPositionState();
       } catch {
-        /* duration not ready yet — try again on the next change */
+        /* duration not ready yet: try again on the next change */
       }
     }
   }
@@ -917,7 +919,7 @@ export class Shell {
       if (cv.width > 0 && cv.height > 0)
         return [{ src: cv.toDataURL('image/png'), sizes: `${cv.width}x${cv.height}`, type: 'image/png' }];
     } catch {
-      /* tainted or unsupported — skip artwork */
+      /* tainted or unsupported: skip artwork */
     }
     return [];
   }
@@ -957,10 +959,10 @@ export class Shell {
     if (s.meta.mb) chips.push([`${s.meta.fmt} · ${s.meta.mb} MB`, '']);
     const els = chips.map(([label, cls]) => h('span', { class: 'chip-s ' + cls }, label));
     byId('npChips').replaceChildren(...els);
-    text(byId('npMood'), s.mood ? MOODS[s.mood].label : s.source ? 'Reading' : '—');
+    text(byId('npMood'), s.mood ? MOODS[s.mood].label : s.source ? 'Reading' : '-');
     if (s.mood) els[0].dataset.mood = s.mood;
     byId('npMood').dataset.mood = s.mood ?? '';
-    text(byId('npBpm'), s.bpm ? `${s.bpm} BPM` : '– BPM');
+    text(byId('npBpm'), s.bpm ? `${s.bpm} BPM` : '- BPM');
     this.orbShowing = reading;
     if (reading) {
       els[0].prepend(this.orb.el);
@@ -970,7 +972,7 @@ export class Shell {
 
   /**
    * Paint the seek bar as the track's energy curve, with section ticks, drop starbursts and a
-   * playhead (docs/ROADMAP.md §2.4). Falls back to the plain fill when there's no analysis — the
+   * playhead (docs/ROADMAP.md §2.4). Falls back to the plain fill when there's no analysis; the
    * `<input>` on top still handles seeking either way.
    */
   private drawScrubViz(s: AppState): void {
@@ -1042,7 +1044,7 @@ export class Shell {
   private frame(a: Analysis): void {
     this.np.style.setProperty('--kick', this.app.state.reduce ? '0' : Math.min(1, a.f.pulse).toFixed(3));
     if (!byId('npMeter').hidden && this.np.offsetParent) this.drawMeter(a.f.db);
-    // Drive the chip globe off this same callback — no second animation loop.
+    // Drive the chip globe off this same callback; no second animation loop.
     if (this.orbShowing) {
       const s = this.app.state;
       this.orb.draw(performance.now(), s.playing ? a.bars : null, this.orbColor, s.reduce);
@@ -1092,20 +1094,20 @@ export class Shell {
     set('F', app.frameMs.toFixed(1) + ' ms');
     set('Q', s.scale.toFixed(2));
     set('L', `${s.flashes} / ${s.strict ? 1 : 3}`);
-    set('M', s.mood ? MOODS[s.mood].label : s.source ? 'reading' : '—');
-    set('T', s.bpm ? `${s.bpm} BPM` : P?.clockBpm ? `~${P.clockBpm} BPM (clock)` : '—');
-    set('A', P?.decided ? `${P.A.toFixed(2)} · punch ${P.punchV.toFixed(2)}` : '—');
-    set('V', P?.decided ? `${P.V.toFixed(2)} (${P.tiltDb.toFixed(0)} dB)` : '—');
+    set('M', s.mood ? MOODS[s.mood].label : s.source ? 'reading' : '-');
+    set('T', s.bpm ? `${s.bpm} BPM` : P?.clockBpm ? `~${P.clockBpm} BPM (clock)` : '-');
+    set('A', P?.decided ? `${P.A.toFixed(2)} · punch ${P.punchV.toFixed(2)}` : '-');
+    set('V', P?.decided ? `${P.V.toFixed(2)} (${P.tiltDb.toFixed(0)} dB)` : '-');
     const ai = app.aiRead;
-    set('aiA', ai ? ai.arousal.toFixed(2) : '—');
-    set('aiV', ai ? ai.valence.toFixed(2) : '—');
-    set('aiT', ai ? `${Math.round(ai.inferenceMs)} ms` : '—');
+    set('aiA', ai ? ai.arousal.toFixed(2) : '-');
+    set('aiV', ai ? ai.valence.toFixed(2) : '-');
+    set('aiT', ai ? `${Math.round(ai.inferenceMs)} ms` : '-');
     const an = s.source === 'file' ? this.analysis : null;
-    set('K', an?.key ? `${an.key.tonic} ${an.key.scale === 'minor' ? 'min' : 'maj'} · ${an.key.camelot}` : '—');
-    set('P', an?.drops.length ? formatTime(an.drops[0].time) : '—');
-    set('E', s.meta.fmt ? [s.meta.fmt, s.meta.mb && `${s.meta.mb} MB`].filter(Boolean).join(' · ') : '—');
+    set('K', an?.key ? `${an.key.tonic} ${an.key.scale === 'minor' ? 'min' : 'maj'} · ${an.key.camelot}` : '-');
+    set('P', an?.drops.length ? formatTime(an.drops[0].time) : '-');
+    set('E', s.meta.fmt ? [s.meta.fmt, s.meta.mb && `${s.meta.mb} MB`].filter(Boolean).join(' · ') : '-');
     set('Y', s.lyricSrc || 'none');
     set('D', `${app.syncDelay()} ms${s.syncMs === null ? ' (auto)' : ''}`);
-    set('O', app.audio.ctx ? `${Math.round(app.audio.latencyMs())} ms` : '—');
+    set('O', app.audio.ctx ? `${Math.round(app.audio.latencyMs())} ms` : '-');
   }
 }

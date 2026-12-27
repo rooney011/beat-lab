@@ -1,14 +1,14 @@
 /**
- * Key detection by the Krumhansl–Schmuckler method: correlate the track's average chroma against the
+ * Key detection by the Krumhansl-Schmuckler method: correlate the track's average chroma against the
  * 24 major/minor key profiles and take the best match. Returns tonic, scale and Camelot code (for
- * Phase 4's harmonic mixing). Deterministic — a synthetic triad resolves to its key.
+ * Phase 4's harmonic mixing). Deterministic: a synthetic triad resolves to its key.
  */
 import type { AnalysisKey } from '../../library/types';
 import { chromagram, type Spectrogram } from './spectral';
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
-// Krumhansl–Kessler key profiles.
+// Krumhansl-Kessler key profiles.
 const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
 

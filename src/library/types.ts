@@ -70,7 +70,7 @@ export interface LinkedFolder {
  *
  * Milestone 2.1 only measures loudness (stored on `Track.loudness`); the extraction fields below
  * are filled in 2.2. Until then `beatConfidence` stays 0, and every consumer requires it to be at
- * least 0.5 before trusting the grid/script — so an unanalysed track falls back to reactive visuals.
+ * least 0.5 before trusting the grid/script, so an unanalysed track falls back to reactive visuals.
  */
 export const ANALYSIS_VERSION = 2; // 2: songs get a mood
 

@@ -177,7 +177,7 @@ deck B: <audio> → MediaElementSource → trim gain (loudness) → fade gain �
 
 | Mode                        | When                                                                  | How                                                                                                                                                                                                                                                                     |
 | --------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Crossfade                   | Default for shuffle and playlists (0–12 s, user setting, default 4 s) | Start deck B, ramp both fade gains with equal-power curves (`setValueCurveAtTime`).                                                                                                                                                                                     |
+| Crossfade                   | Default for shuffle and playlists (0-12 s, user setting, default 4 s) | Start deck B, ramp both fade gains with equal-power curves (`setValueCurveAtTime`).                                                                                                                                                                                     |
 | Near-gapless                | Albums (crossfade 0)                                                  | Start deck B as deck A reaches its end. Expect a gap of tens of milliseconds, because `play()` doesn't start at a sample-exact time.                                                                                                                                    |
 | True gapless (stretch goal) | Albums that run into each other (live albums, DJ mixes) on desktop    | Decode the next track with `decodeAudioData` and start it with `AudioBufferSourceNode.start(when)` at the exact boundary: the approach the Gapless-5 library uses. Only when the track is under about 12 minutes and the device has memory to spare. Skip it on phones. |
 
@@ -199,7 +199,7 @@ Be honest in the UI: call it "gapless" only where it really is.
 
 - The queue is a list of track ids plus a position. Actions: play now, play next, add to queue, remove, and
   drag to reorder.
-- **Shuffle:** a Fisher–Yates shuffle of the remaining tracks. Keep history, so Previous goes back to what
+- **Shuffle:** a Fisher-Yates shuffle of the remaining tracks. Keep history, so Previous goes back to what
   actually played.
 - **Repeat:** off, all, one.
 - **Playlists:** create, rename, delete, add and remove tracks, reorder. Store track ids plus title, artist and
@@ -340,15 +340,15 @@ per second).
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | **Tempo and beats**        | Essentia.js `RhythmExtractor2013` (an algorithm, so AGPL like the rest of Essentia.js, with no non-commercial model licence)                                            | Proven, and Essentia.js is already in the project for mood. Keep its confidence value. |
 | **Downbeats (bar starts)** | Assume 4/4. Of the four possible phases, pick the one where bass onsets and harmonic changes line up best.                                                              | Your own code. Store the index of the first downbeat.                                  |
-| **Energy curve**           | Short-term loudness (3 s window, K-weighted) per beat, plus low-band energy and onset density, scaled 0–1 within the track                                              | Also used by the seek bar in 2.4.                                                      |
-| **Sections**               | Beat-synchronous MFCC + chroma → self-similarity matrix → novelty curve (checkerboard kernel, 16–32 beats) → peaks snapped to bar lines, preferring multiples of 8 bars | Your own code, the classic Foote method.                                               |
+| **Energy curve**           | Short-term loudness (3 s window, K-weighted) per beat, plus low-band energy and onset density, scaled 0-1 within the track                                              | Also used by the seek bar in 2.4.                                                      |
+| **Sections**               | Beat-synchronous MFCC + chroma → self-similarity matrix → novelty curve (checkerboard kernel, 16-32 beats) → peaks snapped to bar lines, preferring multiples of 8 bars | Your own code, the classic Foote method.                                               |
 | **Section labels**         | intro, verse, build, drop, breakdown, outro, from each section's mean energy, energy slope, onset density and position                                                  | Heuristics, each with a confidence score.                                              |
 | **Drops**                  | A boundary where energy jumps sharply (for example, more than 35% of the track's range) right after a rising section, and the bass returns                              | The headline feature. Store time + confidence.                                         |
 | **Mood**                   | Your Essentia mood models on three windows (around 30%, 50% and 70% through the track)                                                                                  | Moves the AI mood off the live path: it's ready before the song plays.                 |
 | **Key** (for Phase 4)      | Essentia `KeyExtractor`                                                                                                                                                 | Store key, scale and Camelot code.                                                     |
 | **Loudness**               | The BS.1770 meter from Phase 1                                                                                                                                          | One decode, two results.                                                               |
 
-**Stored per track** (about 10–30 KB): see `TrackAnalysis` in the [appendix](#appendix-data-model).
+**Stored per track** (about 10-30 KB): see `TrackAnalysis` in the [appendix](#appendix-data-model).
 
 ### 2.3 Playing from the script
 
@@ -395,7 +395,7 @@ Without numbers this is just a demo. With them, it's a project you can defend.
 
 - **Annotation tool:** add a mode to the Scene Lab (dev-only) where you press `D` at each drop and `S` at each
   section change while a song plays, and it saves JSON.
-- **Dataset:** 20–30 tracks across genres, marked by hand. Keep annotations of copyrighted songs on your machine.
+- **Dataset:** 20-30 tracks across genres, marked by hand. Keep annotations of copyrighted songs on your machine.
   Commit only annotations of CC-licensed tracks, with their sources.
 - **Metrics** (write the results into `docs/analysis-results.md`):
   - Tempo accuracy: within 4% of the true tempo, counting half/double tempo separately.
@@ -548,7 +548,7 @@ trainwreck.
 **Goal:** sign in on a second device and find your playlists, settings and analysis waiting. No music files ever
 touch the server.
 
-Do this only if Phases 1–3 are done and you want backend work on the project too. It's valuable for your resume,
+Do this only if Phases 1-3 are done and you want backend work on the project too. It's valuable for your resume,
 but it isn't what makes BEAT LAB interesting.
 
 ### 5.1 Scope
@@ -643,7 +643,7 @@ What to expect, per feature. "Check" means confirm it on a real device before re
 | Phones slow down with library UI, analysis and the stage all running | Medium     | High                    | Stop the stage when hidden, pause analysis while drawing, virtualise lists, and test on a mid-range Android.                                                                                                                                                  |
 | The service worker breaks the CSP or the Essentia worker             | Medium     | Medium                  | e2e tests run against the production build with real headers. Test offline reload.                                                                                                                                                                            |
 | **Essentia models are CC BY-NC-ND 4.0 (non-commercial)**             | Certain    | High if you ever charge | Fine for a free portfolio project. Before any paid feature, replace the models or get a licence.                                                                                                                                                              |
-| Scope creep                                                          | High       | High                    | One milestone per branch. Phases 1–3 are the core. Phases 4–5 are optional.                                                                                                                                                                                   |
+| Scope creep                                                          | High       | High                    | One milestone per branch. Phases 1-3 are the core. Phases 4-5 are optional.                                                                                                                                                                                   |
 
 ---
 
@@ -666,18 +666,18 @@ What to expect, per feature. "Check" means confirm it on a real device before re
 
 ## Timeline
 
-Rough estimates, assuming about 12–15 hours a week with Claude Code doing most of the typing and you reviewing,
+Rough estimates, assuming about 12-15 hours a week with Claude Code doing most of the typing and you reviewing,
 testing on devices and making the calls.
 
 | Phase                  | Milestones                                          | Estimate    |
 | ---------------------- | --------------------------------------------------- | ----------- |
-| 1. Player core         | 1.1 library, 1.2 playback, 1.3 app feel, 1.4 layout | 4–5 weeks   |
-| 2. See the drop coming | queue, analysis, script, seek bar, validation       | 3–4 weeks   |
-| 3. Share a clip        | recording, share, clip the drop                     | 1–1.5 weeks |
+| 1. Player core         | 1.1 library, 1.2 playback, 1.3 app feel, 1.4 layout | 4-5 weeks   |
+| 2. See the drop coming | queue, analysis, script, seek bar, validation       | 3-4 weeks   |
+| 3. Share a clip        | recording, share, clip the drop                     | 1-1.5 weeks |
 | 4. Auto-mix            | transitions, ordering                               | 2 weeks     |
-| 5. Backend             | sync, auth, deploy                                  | 2–3 weeks   |
+| 5. Backend             | sync, auth, deploy                                  | 2-3 weeks   |
 
-**If interview season is close:** do Phases 1–3, then stop and write the case study: what you built, the Phase 2
+**If interview season is close:** do Phases 1-3, then stop and write the case study: what you built, the Phase 2
 numbers, what failed, and what you'd do next. A finished project with real numbers is worth more than five
 half-finished phases.
 

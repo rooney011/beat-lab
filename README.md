@@ -1,8 +1,8 @@
 # BEAT LAB
 
-**A browser music player that watches a comic-book print run misfire in time with your songs — and knows each track well enough to see the drop coming.**
+**A browser music player that watches a comic-book print run misfire in time with your songs, and knows each track well enough to see the drop coming.**
 
-BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add your library, and it plays a proper queue while a Canvas 2D "stage" prints the music as halftone comic art: misregistered ink plates, panel cuts on big hits, sound words, synced lyrics and a small crew of ink figures dancing on the beat. It analyses every track once, on your device, so the visuals can **anticipate** — building tension through a riser and hard-cutting on the exact beat of a drop — and it mixes tracks together like a DJ. Nothing you listen to ever leaves the browser.
+BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add your library, and it plays a proper queue while a Canvas 2D "stage" prints the music as halftone comic art: misregistered ink plates, panel cuts on big hits, sound words, synced lyrics and a small crew of ink figures dancing on the beat. It analyses every track once, on your device, so the visuals can **anticipate**, building tension through a riser and hard-cutting on the exact beat of a drop. It also mixes tracks together like a DJ. Nothing you listen to ever leaves the browser.
 
 ![The stage in Static Bloom](docs/stage-static-bloom.jpg)
 
@@ -14,20 +14,20 @@ BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add 
 | --------------------------- | -------------------------------------- |
 | ![Band mode](docs/band.jpg) | ![Pressline](docs/stage-pressline.jpg) |
 
-> New here for an interview or a walkthrough? Read **[docs/CASE-STUDY.md](docs/CASE-STUDY.md)** — it explains the hard problems, the architecture and the decisions behind them.
+> New here for an interview or a walkthrough? Read **[docs/CASE-STUDY.md](docs/CASE-STUDY.md)**: it explains the hard problems, the architecture and the decisions behind them.
 
 ## What it does
 
 ### The player
 
 - **Your library, stored once.** Link a folder (Chrome/Edge) or import files anywhere; tracks and covers persist in **IndexedDB**, imported audio in the **Origin Private File System**. Tags, cover art and ReplayGain are read with `music-metadata`; covers are deduplicated by image hash and thumbnailed. Browse by album, artist or song, and search (accent-folded, in-memory). Every song shows its mood, BPM, key and energy, and an album's page takes its colours from the cover.
-- **A real queue.** Shuffle (Fisher–Yates with history, so Previous walks back what actually played), repeat off/all/one, and a two-deck engine that streams from disk and crossfades between tracks. Add songs with one press, then drag them (or use the arrow keys) into order. The queue and position survive a reload.
+- **A real queue.** Shuffle (Fisher-Yates with history, so Previous walks back what actually played), repeat off/all/one, and a two-deck engine that streams from disk and crossfades between tracks. Add songs with one press, then drag them (or use the arrow keys) into order. The queue and position survive a reload.
 - **Loudness levelling** to −14 LUFS: ReplayGain tags when present, otherwise a BS.1770 meter measures each track in the background. A limiter guards the ceiling.
 - **Feels like an app.** Lock-screen and media-key controls (Media Session), an installable PWA that opens offline (service worker), a responsive shell (desktop top bar / phone bottom-tabs) with the player along on every page, and virtualised lists that scroll 10,000 songs at 60 fps.
 
 ### The visualizer
 
-- **Three inputs.** Library files, the microphone, or a shared browser tab — all through one Web Audio graph into the analysers, so the picture always matches what you hear.
+- **Three inputs.** Library files, the microphone, or a shared browser tab, all through one Web Audio graph into the analysers, so the picture always matches what you hear.
 - **Four "dimensions"** that step up with energy (Inkfall → Riso Heat → Pressline → Static Bloom); each step adds layers rather than turning the same ones up, and changes land on a strong beat.
 - **Mood, read on device.** A rule-based quick read lands at ~8 s; then Essentia.js MusiCNN mood classifiers run in a Web Worker and take over. Mood picks the background scene, the dancers' style and how lyrics animate.
 - **Six 3D dancers, and a band.** An original vinyl-toy crew dances on the sound line in time with the beat, in a style that follows the mood. Press `V` for **Band mode**, where they play guitar, drums, keys, congas, bass and vocals on their own printed stage ([docs/crew.md](docs/crew.md)). three.js loads only when the crew is needed, and browsers without 3D graphics get flat dancers instead.
@@ -35,13 +35,13 @@ BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add 
 
 ### See the drop coming
 
-- **Every track is analysed once, in the background** (a throttled queue that pauses when the tab is hidden): beat grid, downbeats, a per-beat energy curve, sections (intro/verse/build/drop/breakdown/outro), **drops**, musical **key**, a first **mood** estimate, and loudness — all from one decode, by deterministic in-browser DSP.
-- **The stage plays from that script.** With a latency-compensated song clock it holds the ladder through a build, counts the bar in ("WAIT FOR IT… 3… 2… 1"), and **hard-cuts to Static Bloom on the exact beat of the drop** — instead of reacting a frame late.
+- **Every track is analysed once, in the background** (a throttled queue that pauses when the tab is hidden): beat grid, downbeats, a per-beat energy curve, sections (intro/verse/build/drop/breakdown/outro), **drops**, musical **key**, a first **mood** estimate, and loudness, all from one decode, by deterministic in-browser DSP.
+- **The stage plays from that script.** With a latency-compensated song clock it holds the ladder through a build, counts the bar in ("WAIT FOR IT… 3… 2… 1"), and **hard-cuts to Static Bloom on the exact beat of the drop** instead of reacting a frame late.
 - **The seek bar is the energy curve**, with section ticks and drop starbursts, plus BPM / key / "Drop at 1:12".
 
 ### Share a clip
 
-- One tap records **~15 s of Now Playing as a portrait video with its audio** — a bespoke 9:16 render (second stage), 3-2-1 countdown, a filling ring, then a preview to **Share** (`navigator.share`) or save. **"Clip the drop"** starts 5 s before the drop. The recording screen switches between 9:16 and square and turns the sound on or off. Clips of live input are picture only. Recording always uses the strict flash budget.
+- One tap records **~15 s of Now Playing as a portrait video with its audio**: a bespoke 9:16 render (second stage), 3-2-1 countdown, a filling ring, then a preview to **Share** (`navigator.share`) or save. **"Clip the drop"** starts 5 s before the drop. The recording screen switches between 9:16 and square and turns the sound on or off. Clips of live input are picture only. Recording always uses the strict flash budget.
 
 ### Auto-mix
 
@@ -77,7 +77,7 @@ The controller (`src/app.ts`) runs the frame loop: read the analysers → `Featu
 
 ## Tech
 
-TypeScript (strict), Vite, Canvas 2D and the Web Audio API, with **three.js** for the 3D crew only. The library/player screens use **Preact + `@preact/signals`**; storage is **`idb`** + OPFS; tags via **`music-metadata`**. The on-device mood model self-hosts **Essentia.js + TensorFlow.js** in a Web Worker. Everything else — beat tracking, section/drop/key detection, loudness, transition planning, ordering — is **own, deterministic TypeScript DSP**, so it's unit-tested against fixed numbers. Unit tests on Vitest; end-to-end + beat-sync regression on Playwright (Chromium).
+TypeScript (strict), Vite, Canvas 2D and the Web Audio API, with **three.js** for the 3D crew only. The library/player screens use **Preact + `@preact/signals`**; storage is **`idb`** + OPFS; tags via **`music-metadata`**. The on-device mood model self-hosts **Essentia.js + TensorFlow.js** in a Web Worker. Everything else (beat tracking, section/drop/key detection, loudness, transition planning, ordering) is **own, deterministic TypeScript DSP**, so it's unit-tested against fixed numbers. Unit tests on Vitest; end-to-end + beat-sync regression on Playwright (Chromium).
 
 ```
 src/
@@ -107,11 +107,11 @@ npm run check        # typecheck + lint + unit tests
 npm run test:e2e     # builds, serves the production build, runs Playwright
 ```
 
-`npm run dev` also serves the dev-only **Scene Lab** at `/tools/scene-lab/` — preview background scenes, and **annotate** a song (press `D` at drops, `S` at sections) to score the analyser (see [docs/analysis-results.md](docs/analysis-results.md)). It is excluded from `vite build`.
+`npm run dev` also serves the dev-only **Scene Lab** at `/tools/scene-lab/`: preview background scenes, and **annotate** a song (press `D` at drops, `S` at sections) to score the analyser (see [docs/analysis-results.md](docs/analysis-results.md)). It is excluded from `vite build`.
 
 ## Deploy & security
 
-The site is fully static (`npm run build` → `dist/`; deploys to Vercel as-is). The **page** Content-Security-Policy stays strict — `script-src 'self'`, no `eval`, no inline scripts, only `lrclib.net` on `connect-src`. Essentia.js needs `eval` (emscripten embind), so **only its Web Worker** is served a scoped `'unsafe-eval'`/`'wasm-unsafe-eval'` policy from `/workers/`; a dedicated worker runs under its own response's CSP, so that permission never reaches the page. `vite preview` serves the same per-path headers so the e2e tests run under production policy. Serve over HTTPS (mic/tab capture require a secure origin).
+The site is fully static (`npm run build` → `dist/`; deploys to Vercel as-is). The **page** Content-Security-Policy stays strict: `script-src 'self'`, no `eval`, no inline scripts, only `lrclib.net` on `connect-src`. Essentia.js needs `eval` (emscripten embind), so **only its Web Worker** is served a scoped `'unsafe-eval'`/`'wasm-unsafe-eval'` policy from `/workers/`; a dedicated worker runs under its own response's CSP, so that permission never reaches the page. `vite preview` serves the same per-path headers so the e2e tests run under production policy. Serve over HTTPS (mic/tab capture require a secure origin).
 
 ## Browser support
 
@@ -125,10 +125,10 @@ The site is fully static (`npm run build` → `dist/`; deploys to Vercel as-is).
 
 ## Roadmap
 
-Phases 1–4 are built: **player core**, **see the drop coming** (analysis + script), **share a clip**, and **auto-mix** (beat-matched transitions + mood/energy ordering). Phase 5 (optional accounts/sync for playlists, settings and analysis — never audio files) is designed in [docs/ROADMAP.md](docs/ROADMAP.md) but not implemented.
+Phases 1-4 are built: **player core**, **see the drop coming** (analysis + script), **share a clip**, and **auto-mix** (beat-matched transitions + mood/energy ordering). Phase 5 (optional accounts/sync for playlists, settings and analysis, never audio files) is designed in [docs/ROADMAP.md](docs/ROADMAP.md) but not implemented.
 
 ## Credits & licence
 
 Artwork is procedural and original; the listening globe is inspired by [thinking-orbs](https://github.com/RareFormLabs/thinking-orbs) (MIT, no code copied). Fonts: Archivo, Dela Gothic One, Space Mono (SIL OFL). Lyrics from [LRCLIB](https://lrclib.net).
 
-Code is **AGPL-3.0-only** (because of Essentia.js); see [LICENSE](LICENSE). The bundled, self-hosted mood model is **Essentia.js** (AGPL-3.0, MTG/UPF), four **MusiCNN-MSD** classifiers (**CC BY-NC-ND 4.0 — non-commercial**, MTG/UPF), and **TensorFlow.js** (Apache-2.0). Because the models are non-commercial, the project as a whole is for non-commercial use. Full terms: [`public/models/ATTRIBUTION.md`](public/models/ATTRIBUTION.md).
+Code is **AGPL-3.0-only** (because of Essentia.js); see [LICENSE](LICENSE). The bundled, self-hosted mood model is **Essentia.js** (AGPL-3.0, MTG/UPF), four **MusiCNN-MSD** classifiers (**CC BY-NC-ND 4.0, non-commercial**, MTG/UPF), and **TensorFlow.js** (Apache-2.0). Because the models are non-commercial, the project as a whole is for non-commercial use. Full terms: [`public/models/ATTRIBUTION.md`](public/models/ATTRIBUTION.md).

@@ -93,7 +93,7 @@ const GUESS = 'Estimated from the file. Playing the song gives a real reading.';
 
 /** A filled chip is a mood that was heard while the song played; an outlined one is still an estimate. */
 export function MoodChip({ track }: { track: Track }): JSX.Element {
-  if (!track.mood) return <span class="lib-none">–</span>;
+  if (!track.mood) return <span class="lib-none">-</span>;
   const name = MOODS[track.mood].label;
   const guess = track.moodBy === 'guess';
   return (
@@ -105,7 +105,7 @@ export function MoodChip({ track }: { track: Track }): JSX.Element {
 }
 
 export function EnergyBars({ energy }: { energy: number | undefined }): JSX.Element {
-  if (energy === undefined) return <span class="lib-none">–</span>;
+  if (energy === undefined) return <span class="lib-none">-</span>;
   const n = energyLevel(energy);
   return (
     <span class="lib-energy" role="img" aria-label={`Energy ${n} of 10`}>
@@ -116,7 +116,7 @@ export function EnergyBars({ energy }: { energy: number | undefined }): JSX.Elem
   );
 }
 
-export const clock = (sec: number): string => (sec ? formatTime(sec).replace(/^0/, '') : '–');
+export const clock = (sec: number): string => (sec ? formatTime(sec).replace(/^0/, '') : '-');
 
 export const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 

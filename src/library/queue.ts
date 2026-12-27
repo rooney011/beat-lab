@@ -11,7 +11,7 @@ export interface QueueState {
   order: string[];
   /** Index into `order` of the current track, or -1 when the queue is empty. */
   index: number;
-  /** Ids in the order they were actually played, newest last — drives Previous. */
+  /** Ids in the order they were actually played, newest last; drives Previous. */
   history: string[];
   shuffle: boolean;
   repeat: RepeatMode;
@@ -25,7 +25,7 @@ export function currentId(q: QueueState): string | null {
   return q.index >= 0 && q.index < q.order.length ? q.order[q.index] : null;
 }
 
-/** Fisher–Yates with an injectable RNG, so ordering is deterministic in tests (and seedable). */
+/** Fisher-Yates with an injectable RNG, so ordering is deterministic in tests (and seedable). */
 export function shuffle<T>(items: readonly T[], rnd: () => number = Math.random): T[] {
   const a = items.slice();
   for (let i = a.length - 1; i > 0; i--) {

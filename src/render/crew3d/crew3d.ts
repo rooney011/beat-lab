@@ -304,7 +304,8 @@ export class Crew3D {
     cam.fov = 26;
     cam.aspect = aspect;
     const half = Math.tan((cam.fov * Math.PI) / 360);
-    const width = narrow ? 4.75 : 7.9;
+    // Wide enough for the end dancers' outstretched arms.
+    const width = narrow ? 4.75 : 8.35;
     const d = Math.max(3 / (2 * half), width / (2 * half * aspect)) + 0.6;
     // Feet near the bottom of the picture, whatever its shape.
     const seen = 2 * half * d;

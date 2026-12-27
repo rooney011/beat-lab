@@ -80,7 +80,7 @@ export class AudioEngine {
     return this.ctx?.state === 'running';
   }
 
-  /** Output latency the browser reports, in ms (Bluetooth is typically 150–250). */
+  /** Output latency the browser reports, in ms (Bluetooth is typically 150-250). */
   latencyMs(): number {
     const ctx = this.ctx;
     if (!ctx) return 0;

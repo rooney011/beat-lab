@@ -92,8 +92,9 @@ export const CARDS: Record<CardId, CardDef> = {
 
 const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
-  ['1 – 4', 'Pick a dimension (turns Auto off)'],
-  ['A', 'Auto dimensions on / off'],
+  ['V', 'Visuals or Band'],
+  ['1 – 4', 'Pick a look (turns Auto off)'],
+  ['A', 'Change look with the song'],
   ['[  ]', 'FX Dose −10 / +10'],
   [',  .', 'Visual sync delay −20 / +20 ms'],
   ['← →', 'Seek 5 s (files)'],

@@ -31,6 +31,8 @@ describe('Store', () => {
 
 describe('sanitize (stored settings)', () => {
   it('keeps valid values and drops junk', () => {
+    expect(sanitize({ stageMode: 'band', lineup: 'full' })).toEqual({ stageMode: 'band', lineup: 'full' });
+    expect(sanitize({ stageMode: 'disco' as 'band', lineup: 'trio' as 'full' })).toEqual({});
     expect(sanitize({ dose: 42, motion: 'on', syncMs: 120, quality: 'low' })).toEqual({
       dose: 40,
       motion: 'on',

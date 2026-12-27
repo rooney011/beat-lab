@@ -2,7 +2,7 @@ import type { App } from '../app';
 import { LiveSource } from '../audio/sources';
 import { DIMS } from '../config/dims';
 import { MOODS } from '../config/moods';
-import type { Analysis, AppState, FxFlags, MotionPref, Quality, SourceId } from '../types';
+import type { Analysis, AppState, FxFlags, Lineup, MotionPref, Quality } from '../types';
 import type { TrackAnalysis } from '../library/types';
 import { formatTime } from '../util/math';
 import { ListeningOrb } from './listening-orb';
@@ -16,7 +16,6 @@ const STATUS_WORDS: Record<AppState['status'], string> = {
   'no-signal': 'No signal',
   blocked: 'Mic blocked',
 };
-const SOURCE_WORDS: Record<SourceId, string> = { file: 'File', mic: 'Mic', tab: 'Tab' };
 const STATUS_CLASS: Partial<Record<AppState['status'], string>> = {
   listening: 'is-listening',
   'no-signal': 'is-nosignal',
@@ -27,7 +26,7 @@ const FX_ITEMS: [keyof FxFlags, string, string][] = [
   ['cuts', 'Panel cuts', 'Strong beats re-cut the stage into comic panels.'],
   ['plates', 'Plate misregistration', 'Beats knock the inks out of line.'],
   ['lyrics', 'Lyrics', 'Synced caption boxes from LRCLIB or your .lrc file.'],
-  ['dancers', 'Ink crew', 'Small figures that dance to the beat and the mood.'],
+  ['dancers', 'Ink crew', 'Six 3D characters that dance to the beat and the mood.'],
   ['letters', 'Sound lettering', 'Comic sound words on the biggest hits.'],
   ['stamps', 'Impact stamps', 'Shapes, ink splats and streaks on hits.'],
   ['glitch', 'Slice glitch', 'Static Bloom only.'],
@@ -48,6 +47,10 @@ const SEGS = {
     ['auto', 'Auto'],
     ['high', 'High'],
     ['low', 'Low'],
+  ],
+  lineup: [
+    ['mix', 'With dancers'],
+    ['full', 'Full band'],
   ],
 } as const;
 
@@ -85,6 +88,8 @@ export class Shell {
       this.lib?.setAnalysisBusy(s.screen === 'live' && s.playing && s.layout === 'mobile');
     });
     app.onFrame = (a) => this.frame(a);
+    const measure = new ResizeObserver(() => this.measure());
+    for (const id of ['app', 'np', 'nav']) measure.observe(byId(id));
     this.render(app.state, null);
     setInterval(() => this.updateHud(), 200);
   }
@@ -96,18 +101,18 @@ export class Shell {
     DIMS.forEach((d, i) => {
       const b = h(
         'button',
-        { class: 'plate', type: 'button', role: 'radio', 'aria-checked': 'false', onclick: () => this.app.pickDim(i) },
-        h(
-          'span',
-          { class: 'sw', 'aria-hidden': 'true' },
-          ...d.sw.map((c) => {
-            const dot = h('i');
-            dot.style.background = c;
-            return dot;
-          }),
-        ),
-        h('span', { class: 'plate__name' }, d.name),
+        {
+          class: 'look',
+          type: 'button',
+          role: 'radio',
+          'aria-checked': 'false',
+          'aria-label': d.name,
+          onclick: () => this.app.pickDim(i),
+        },
+        h('span', { class: 'look__dot', 'aria-hidden': 'true' }),
       );
+      const dot = b.firstElementChild as HTMLElement;
+      dot.style.background = `conic-gradient(${d.sw[0]} 0 33.3%, ${d.sw[1]} 0 66.6%, ${d.sw[2]} 0)`;
       b.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
@@ -156,6 +161,7 @@ export class Shell {
   private pickSeg(group: keyof typeof SEGS, value: string): void {
     if (group === 'motion') this.app.setMotion(value as MotionPref);
     else if (group === 'strict') this.app.set({ strict: value === 'strict' });
+    else if (group === 'lineup') this.app.set({ lineup: value as Lineup });
     else this.app.setQuality(value as Quality);
   }
 
@@ -173,7 +179,14 @@ export class Shell {
     on('btnUnclean', () => app.set({ clean: false }));
     on('btnFull', () => app.fullscreen());
     on('coverLibrary', () => app.openLibrary());
-    on('btnLibrary', () => app.openLibrary());
+    on('btnOpen', () => app.openFilePicker());
+    on('modeVisuals', () => app.setStageMode('visuals'));
+    on('modeBand', () => app.setStageMode('band'));
+    on('btnMix', () => app.set({ mix: !app.state.mix }));
+    on('btnMixClose', () => {
+      app.set({ mix: false });
+      byId('btnMix').focus();
+    });
     on('navNow', () => app.set({ screen: app.state.source ? 'live' : 'cover', drawer: false, clean: false }));
     on('navLibrary', () => app.openLibrary());
     on('navLive', () => app.set({ screen: 'cover', drawer: false }));
@@ -199,8 +212,6 @@ export class Shell {
     on('btnLyrics', () => app.toggleFx('lyrics'));
     on('btnCloseDrawer', () => app.set({ drawer: false }));
     on('wake', () => app.resumeAudio());
-    for (const b of all<HTMLButtonElement>(document, '.ftab'))
-      b.addEventListener('click', () => app.pickSource(b.dataset.source as SourceId));
     for (const b of all<HTMLButtonElement>(document, '[data-sync]'))
       b.addEventListener('click', () => app.nudgeSync(Number(b.dataset.sync)));
     for (const b of all<HTMLButtonElement>(document, '[data-sync-auto]'))
@@ -230,7 +241,7 @@ export class Shell {
       if (e.target === e.currentTarget) app.set({ card: null });
     });
 
-    // Collapse the nav rail to icons while in fullscreen so the stage gets the width back.
+    // In fullscreen the bottom tab bar drops its labels, so the stage gets the height back.
     const onFull = (): void => {
       this.root.classList.toggle('is-full', !!document.fullscreenElement);
     };
@@ -288,44 +299,31 @@ export class Shell {
     coverEl.classList.toggle('is-leaving', s.leaving);
     attr(byId('coverCalm'), 'aria-checked', String(s.reduce));
 
-    // Status bar and masthead
+    // Stage mode and status
+    const band = s.stageMode === 'band';
+    root.classList.toggle('is-band', band);
+    attr(byId('modeVisuals'), 'aria-pressed', String(!band));
+    attr(byId('modeBand'), 'aria-pressed', String(band));
     const M = s.mood ? MOODS[s.mood] : null;
-    text(
-      byId('slug'),
-      `${D.code} ${D.name.toUpperCase()}${s.auto ? ' · AUTO' : ' · LOCKED'}${M ? ` · ${M.label}${s.bpm ? ` · ${s.bpm} BPM` : ''}` : s.source ? ' · READING MOOD' : ''}${s.queued >= 0 ? ` · NEXT ${DIMS[s.queued].name.toUpperCase()}` : ''}`,
-    );
-    byId('status').className = 'status ' + (STATUS_CLASS[s.status] ?? '');
-    text(byId('srcWord'), s.source ? SOURCE_WORDS[s.source] : 'No source');
+    // The word only shows when something needs attention; otherwise the chips say it all.
+    byId('btnHud').className = 'status ' + (STATUS_CLASS[s.status] ?? '');
     text(byId('statusWord'), STATUS_WORDS[s.status]);
     text(byId('live'), `${STATUS_WORDS[s.status]}. ${D.name}.`);
     attr(byId('btnHud'), 'aria-pressed', String(s.hud));
+    attr(
+      byId('btnHud'),
+      'aria-label',
+      `${STATUS_WORDS[s.status]}${M ? `, ${M.label}` : ''}${s.bpm ? `, ${s.bpm} BPM` : ''}. Tuning readout`,
+    );
     this.hud.hidden = !s.hud || cover;
     byId('btnUnclean').hidden = !(s.clean && !cover);
 
-    // Source tabs
-    for (const b of all<HTMLButtonElement>(document, '.ftab')) {
-      const id = b.dataset.source as SourceId;
-      const isOn = s.source === id;
-      b.classList.toggle('is-on', isOn);
-      b.classList.toggle('is-wait', s.requesting === id);
-      b.classList.toggle('is-denied', id === 'mic' && s.micDenied && !isOn);
-      // Tab capture needs desktop Chrome/Edge; show the tab everywhere but mark it unavailable.
-      b.classList.toggle('is-off', id === 'tab' && !this.tabOk);
-      attr(b, 'aria-pressed', String(isOn));
-      const label = b.querySelector('span');
-      if (label) text(label, s.requesting === id ? 'Waiting…' : id === 'file' ? 'File' : id === 'mic' ? 'Mic' : 'Tab');
-    }
-
     // Now playing
     const meta = s.meta;
-    text(
-      byId('npKick'),
-      s.source === 'file' ? `Now printing · ${meta.fmt || 'file'}` : s.source ? 'Live input' : 'No source yet',
-    );
     const title = byId('npTitle');
     text(title, s.title || 'No track yet');
     title.title = s.title;
-    text(byId('npArtist'), meta.artist || (s.source ? 'Unknown artist' : 'Pick a source on the tabs above'));
+    text(byId('npArtist'), meta.artist || (s.source ? 'Unknown artist' : 'Open a file to start'));
     text(
       byId('npAlbum'),
       meta.album || meta.year
@@ -361,29 +359,40 @@ export class Shell {
       byId('scrubFill').style.width = Math.round((s.scrub / Math.max(1, s.scrubMax)) * 100) + '%';
       this.drawScrubViz(s);
     }
-    byId('btnClip').closest('.np__clip')?.toggleAttribute('hidden', !isFile);
+    // One clip button: at the drop when the song has one, plus a plain record button beside it.
+    const drop = isFile && !!this.analysis?.drops.length;
+    byId('btnClip').hidden = !isFile;
+    byId('btnClip').classList.toggle('is-small', drop);
+    byId('btnClipDrop').hidden = !drop;
     attr(byId('clipAudio'), 'aria-checked', String(!s.visualsOnly));
-    (byId('btnClipDrop') as HTMLButtonElement).disabled = !this.analysis?.drops.length;
     this.renderClip(s);
     this.updateMediaSession(s, prev);
 
-    // Dimensions box
+    // Mix
+    const mixOpen = s.mix && s.screen === 'live';
+    byId('mix').hidden = !mixOpen;
+    root.classList.toggle('is-mix', mixOpen);
+    attr(byId('btnMix'), 'aria-expanded', String(mixOpen));
     this.plates.forEach((b, i) => {
       const isOn = i === s.dim;
-      b.classList.toggle('is-on', isOn);
+      b.classList.toggle('is-on', isOn && !s.auto);
+      b.classList.toggle('is-now', isOn && s.auto);
       b.classList.toggle('is-queued', i === s.queued);
       attr(b, 'aria-checked', String(isOn));
       b.tabIndex = isOn ? 0 : -1;
     });
     attr(byId('btnAuto'), 'aria-checked', String(s.auto));
-    text(byId('autoLabel'), s.auto ? 'Auto' : 'Locked');
+    text(byId('lookName'), s.auto ? `Auto: ${D.name}` : D.name);
     attr(byId('btnCalm'), 'aria-checked', String(s.reduce));
-    attr(byId('btnCrew'), 'aria-checked', String(s.fx.dancers));
+    const crew = byId<HTMLButtonElement>('btnCrew');
+    // The band is the show in Band mode, so it can't be switched off there.
+    crew.disabled = band;
+    attr(crew, 'aria-checked', String(band || s.fx.dancers));
     attr(byId('btnLyrics'), 'aria-checked', String(s.fx.lyrics));
     const dose = byId<HTMLInputElement>('dose');
     if (document.activeElement !== dose) dose.value = String(s.dose);
     byId('doseFill').style.width = s.dose + '%';
-    text(byId('doseVal'), s.dose === 0 ? '0 · CALM' : String(s.dose));
+    text(byId('doseVal'), String(s.dose));
     attr(dose, 'aria-valuetext', s.dose === 0 ? '0 percent, calm' : `${s.dose} percent`);
     const delay = this.app.syncDelay();
     const auto = s.syncMs === null;
@@ -407,7 +416,16 @@ export class Shell {
     } else if (!s.drawer && wasOpen) this.restoreFocus();
     for (const [key, sw] of this.fxSwitches) attr(sw, 'aria-checked', String(s.fx[key]));
     for (const { group, value, el } of this.segButtons) {
-      const cur = group === 'motion' ? s.motion : group === 'strict' ? (s.strict ? 'strict' : 'std') : s.quality;
+      const cur =
+        group === 'motion'
+          ? s.motion
+          : group === 'strict'
+            ? s.strict
+              ? 'strict'
+              : 'std'
+            : group === 'lineup'
+              ? s.lineup
+              : s.quality;
       attr(el, 'aria-pressed', String(cur === value));
     }
     for (const b of all<HTMLButtonElement>(document, '[data-toggle]'))
@@ -451,6 +469,18 @@ export class Shell {
       text(byId('toastKick'), s.toast.tone === 'warn' ? 'WARN' : 'INFO');
       text(byId('toastMsg'), s.toast.msg);
     }
+  }
+
+  /** Tell the stage how much of it the player bar and tab bar cover, so the band stands above them. */
+  private measure(): void {
+    const H = this.root.clientHeight || 1;
+    const nav = byId('nav');
+    const share = (top: number): number => Math.max(0, Math.min(0.75, 1 - top / H));
+    const tabs = nav.offsetTop > H / 2 ? share(nav.offsetTop) : 0;
+    const top = this.np.getBoundingClientRect().top;
+    this.app.dockShare = this.np.offsetHeight ? Math.max(tabs, share(top)) : tabs;
+    this.root.style.setProperty('--dock', `${Math.round(H * this.app.dockShare)}px`);
+    this.app.tabShare = tabs;
   }
 
   private rememberFocus(): void {
@@ -678,7 +708,7 @@ export class Shell {
       [s.mood ? MOODS[s.mood].label : s.source ? 'Reading mood' : 'No mood yet', s.mood ? 'is-mood' : ''],
     ];
     if (s.mood && s.source) chips.push([`Mood · ${s.aiActive ? 'AI' : 'quick read'}`, s.aiActive ? 'is-ai' : '']);
-    if (s.bpm) chips.push([`${s.bpm} BPM`, '']);
+    if (s.bpm) chips.push([`${s.bpm} BPM`, 'is-bpm']);
     if (s.source === 'file')
       chips.push([s.lyricSrc ? `Lyrics · ${s.lyricSrc}` : 'No lyrics', s.lyricSrc ? 'is-ink' : '']);
     const a = this.analysis;
@@ -689,6 +719,8 @@ export class Shell {
     if (s.meta.mb) chips.push([`${s.meta.fmt} · ${s.meta.mb} MB`, '']);
     const els = chips.map(([label, cls]) => h('span', { class: 'chip-s ' + cls }, label));
     byId('npChips').replaceChildren(...els);
+    text(byId('npMood'), s.mood ? MOODS[s.mood].label : s.source ? 'Reading' : '—');
+    text(byId('npBpm'), s.bpm ? `${s.bpm} BPM` : '– BPM');
     this.orbShowing = reading;
     if (reading) {
       els[0].prepend(this.orb.el);
@@ -719,54 +751,43 @@ export class Shell {
     if (!ctx) return;
     const style = getComputedStyle(this.root);
     const ink = style.getPropertyValue('--ink').trim() || '#17141f';
-    const accent = style.getPropertyValue('--accent').trim() || ink;
+    const red = style.getPropertyValue('--red').trim() || ink;
+    const blue = style.getPropertyValue('--blue').trim() || ink;
     const dur = s.scrubMax;
-    const pad = 2 * dpr;
-    const innerH = H - 2 * pad;
+    // The input's thumb is the playhead, so the picture stops half a thumb short at both ends.
+    const pad = 5 * dpr;
     const xOf = (sec: number): number => pad + (Math.max(0, Math.min(dur, sec)) / dur) * (W - 2 * pad);
     ctx.clearRect(0, 0, W, H);
 
-    // Energy curve as a filled area.
-    const n = a.energy.length;
-    ctx.beginPath();
-    ctx.moveTo(pad, H - pad);
-    for (let i = 0; i < n; i++) {
-      const sec = a.beats[Math.min(i, a.beats.length - 1)];
-      ctx.lineTo(xOf(sec), pad + (1 - a.energy[i] / 255) * innerH);
-    }
-    ctx.lineTo(W - pad, H - pad);
-    ctx.closePath();
-    ctx.globalAlpha = 0.22;
-    ctx.fillStyle = ink;
-    ctx.fill();
-
-    // Played portion tinted up to the playhead.
+    // The song's energy as a row of bars: solid where it has played.
+    const step = 5 * dpr;
+    const bars = Math.max(1, Math.floor((W - 2 * pad) / step));
     const px = xOf(s.scrub);
-    ctx.globalAlpha = 0.18;
-    ctx.fillStyle = accent;
-    ctx.fillRect(pad, pad, Math.max(0, px - pad), innerH);
-
-    // Section boundary ticks.
-    ctx.globalAlpha = 0.5;
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = dpr;
-    for (const sec of a.sections) {
-      if (sec.start <= 0) continue;
-      const sx = xOf(sec.start);
-      ctx.beginPath();
-      ctx.moveTo(sx, pad);
-      ctx.lineTo(sx, H - pad);
-      ctx.stroke();
+    const top = 9 * dpr;
+    ctx.fillStyle = ink;
+    let beat = 0;
+    for (let i = 0; i < bars; i++) {
+      const sec = ((i + 0.5) / bars) * dur;
+      while (beat < a.beats.length - 1 && a.beats[beat + 1] <= sec) beat++;
+      const e = a.energy[Math.min(beat, a.energy.length - 1)] / 255;
+      const bh = Math.max(2 * dpr, e * (H - top));
+      const x = pad + ((i + 0.2) / bars) * (W - 2 * pad);
+      ctx.globalAlpha = x < px ? 1 : 0.36;
+      ctx.fillRect(x, H - bh, step * 0.62, bh);
     }
 
-    // Drops: a small starburst.
+    // Section starts: a notch along the bottom.
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.5 * dpr;
-    const r = 3 * dpr;
+    ctx.fillStyle = blue;
+    for (const sec of a.sections) if (sec.start > 0) ctx.fillRect(xOf(sec.start) - dpr, H - 4 * dpr, 2 * dpr, 4 * dpr);
+
+    // Drops: a small starburst above the bars.
+    ctx.strokeStyle = red;
+    ctx.lineWidth = 2 * dpr;
+    const r = 4 * dpr;
     for (const d of a.drops) {
       const dx = xOf(d.time);
-      const dy = pad + innerH * 0.28;
+      const dy = 4.5 * dpr;
       for (let k = 0; k < 4; k++) {
         const ang = (k / 4) * Math.PI;
         ctx.beginPath();
@@ -775,26 +796,11 @@ export class Shell {
         ctx.stroke();
       }
     }
-
-    // Playhead.
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.5 * dpr;
-    ctx.beginPath();
-    ctx.moveTo(px, 0);
-    ctx.lineTo(px, H);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
   }
 
-  /** Per-frame: the cover art bumps on the kick and the mini meter follows the spectrum. */
+  /** Per-frame: the cover art bumps on the kick. */
   private frame(a: Analysis): void {
-    const st = this.np.style;
-    st.setProperty('--kick', this.app.state.reduce ? '0' : Math.min(1, a.f.pulse).toFixed(3));
-    for (let i = 0; i < 5; i++) {
-      let v = 0;
-      for (let b = i * 9; b < i * 9 + 9; b++) v += a.bars[b];
-      st.setProperty('--lv' + i, Math.min(1, (v / 9) * 1.5).toFixed(3));
-    }
+    this.np.style.setProperty('--kick', this.app.state.reduce ? '0' : Math.min(1, a.f.pulse).toFixed(3));
     // Drive the chip globe off this same callback — no second animation loop.
     if (this.orbShowing) {
       const s = this.app.state;
@@ -828,6 +834,10 @@ export class Shell {
     set('aiA', ai ? ai.arousal.toFixed(2) : '—');
     set('aiV', ai ? ai.valence.toFixed(2) : '—');
     set('aiT', ai ? `${Math.round(ai.inferenceMs)} ms` : '—');
+    const an = s.source === 'file' ? this.analysis : null;
+    set('K', an?.key ? `${an.key.tonic} ${an.key.scale === 'minor' ? 'min' : 'maj'} · ${an.key.camelot}` : '—');
+    set('P', an?.drops.length ? formatTime(an.drops[0].time) : '—');
+    set('E', s.meta.fmt ? [s.meta.fmt, s.meta.mb && `${s.meta.mb} MB`].filter(Boolean).join(' · ') : '—');
     set('Y', s.lyricSrc || 'none');
     set('D', `${app.syncDelay()} ms${s.syncMs === null ? ' (auto)' : ''}`);
     set('O', app.audio.ctx ? `${Math.round(app.audio.latencyMs())} ms` : '—');

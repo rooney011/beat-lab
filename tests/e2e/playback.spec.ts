@@ -11,6 +11,11 @@ const THREE = [
 
 async function importThree(page: Page): Promise<void> {
   await page.goto('/?debug');
+  // These tests are about the queue. The player hides after 2.5 s without input, and on a slow machine
+  // that can fall between two presses, so keep it on screen.
+  await page.evaluate(() =>
+    (window as unknown as { beatLab: { set: (s: { autoHide: boolean }) => void } }).beatLab.set({ autoHide: false }),
+  );
   await page.locator('#coverLibrary').click();
   await expect(page.locator('[data-testid="library"]')).toBeVisible();
   await page.locator('.lib-import input[type="file"]').setInputFiles(THREE);

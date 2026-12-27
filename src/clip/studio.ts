@@ -22,6 +22,8 @@ export interface ClipResult {
   url: string;
   type: string;
   webm: boolean;
+  /** Seconds captured. */
+  seconds: number;
 }
 
 export interface ClipOptions {
@@ -47,7 +49,9 @@ export class ClipStudio {
   private readonly startT = performance.now();
   private recStartT = 0;
   private lastRenderT = 0;
+  private recorded = 0;
   private result: ClipResult | null = null;
+  private disposed = false;
 
   constructor(
     ctx: AudioContext,
@@ -89,6 +93,11 @@ export class ClipStudio {
     }
   }
 
+  /** The canvas being recorded, so the recording screen can show it. */
+  get view(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
   /** Called once per App frame. Renders the clip stage (throttled to 30 fps) and runs the phase clock. */
   renderFrame(frame: StageFrame, t: number): void {
     if (this.phase === 'preview' || this.phase === 'error') return;
@@ -96,7 +105,7 @@ export class ClipStudio {
       this.lastRenderT = t;
       this.stage.events(frame.a.f, t, frame.s, frame.dim);
       this.stage.render(frame);
-      this.drawOverlay(t);
+      this.drawOverlay();
     }
     this.clock(t);
   }
@@ -118,6 +127,7 @@ export class ClipStudio {
     }
     if (this.phase === 'recording') {
       const elapsed = (t - this.recStartT) / 1000;
+      this.recorded = Math.min(elapsed, this.opts.durationSec);
       const progress = Math.max(0, Math.min(1, elapsed / this.opts.durationSec));
       this.onState({ phase: 'recording', progress, webm: isWebm(this.type) });
       if (elapsed >= this.opts.durationSec && this.recorder?.state === 'recording') this.recorder.stop();
@@ -132,52 +142,67 @@ export class ClipStudio {
     return (w * 0.195) / h;
   }
 
-  private drawOverlay(t: number): void {
+  /** The song on a yellow label and the BEAT LAB tag, printed along the bottom. */
+  private drawOverlay(): void {
     const c = this.overlayCtx;
     const { w, h } = this.opts.size;
-    if (this.phase === 'countdown') {
-      const n = Math.ceil((COUNTDOWN_MS - (t - this.startT)) / 1000);
-      if (n > 0) {
-        c.save();
-        c.fillStyle = 'rgba(0,0,0,0.35)';
-        c.fillRect(0, 0, w, h);
-        c.fillStyle = '#F3EEE3';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.font = `700 ${Math.round(w * 0.28)}px 'Dela Gothic One', sans-serif`;
-        c.fillText(String(n), w / 2, h / 2);
-        c.restore();
-      }
-    }
-    // Song caption + credit, bottom third.
+    const u = w / 460; // the caption is drawn for a 460 px wide picture and scaled up
+    const pad = 16 * u;
+    const base = h - pad;
     c.save();
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    const pad = Math.round(w * 0.06);
-    const title = this.opts.title || 'BEAT LAB';
-    c.font = `700 ${Math.round(w * 0.065)}px 'Dela Gothic One', sans-serif`;
+    c.lineJoin = 'round';
+
+    // BEAT LAB, misprinted, tilted into the corner.
+    c.font = `${17 * u}px 'Dela Gothic One', sans-serif`;
+    const tagW = c.measureText('BEAT LAB').width + 20 * u;
+    c.save();
+    c.translate(w - pad - tagW / 2, base - 18 * u);
+    c.rotate(-0.07);
+    c.fillStyle = '#0B0A10';
+    c.fillRect(-tagW / 2, -18 * u, tagW, 36 * u);
+    c.fillStyle = '#2F6BFF';
+    c.fillText('BEAT LAB', -tagW / 2 + 8 * u, 7.5 * u);
+    c.fillStyle = '#FF2E93';
+    c.fillText('BEAT LAB', -tagW / 2 + 12 * u, 5.5 * u);
     c.fillStyle = '#F3EEE3';
-    c.shadowColor = 'rgba(0,0,0,0.6)';
-    c.shadowBlur = Math.round(w * 0.02);
-    c.fillText(title.slice(0, 28), pad, h - pad - Math.round(w * 0.07));
-    if (this.opts.artist) {
-      c.font = `700 ${Math.round(w * 0.04)}px 'Archivo Variable', sans-serif`;
-      c.fillText(this.opts.artist.slice(0, 32), pad, h - pad - Math.round(w * 0.015));
-    }
-    c.font = `700 ${Math.round(w * 0.028)}px 'Space Mono', monospace`;
-    c.textAlign = 'right';
-    c.globalAlpha = 0.85;
-    c.fillText('BEAT LAB', w - pad, h - pad);
+    c.fillText('BEAT LAB', -tagW / 2 + 10 * u, 6.5 * u);
+    c.restore();
+
+    const room = w - 2 * pad - tagW - 14 * u;
+    const fit = (text: string, max: number): string => {
+      if (c.measureText(text).width <= max) return text;
+      let n = text.length;
+      while (n > 1 && c.measureText(text.slice(0, n) + '…').width > max) n--;
+      return text.slice(0, n).trimEnd() + '…';
+    };
+    const title = fit(this.opts.title || 'BEAT LAB', room - 22 * u);
+    const titleW = c.measureText(title).width;
+    c.font = `700 ${14 * u}px 'Archivo Variable', sans-serif`;
+    const artist = fit(this.opts.artist, room - 22 * u);
+    const boxW = Math.max(titleW, artist ? c.measureText(artist).width : 0) + 22 * u;
+    const boxH = (artist ? 56 : 37) * u;
+    c.fillStyle = '#FFE23B';
+    c.fillRect(pad, base - boxH, boxW, boxH);
+    c.lineWidth = 2 * u;
+    c.strokeStyle = '#0B0A10';
+    c.strokeRect(pad, base - boxH, boxW, boxH);
+    c.fillStyle = '#0B0A10';
+    if (artist) c.fillText(artist, pad + 11 * u, base - 12 * u);
+    c.font = `${17 * u}px 'Dela Gothic One', sans-serif`;
+    c.fillText(title, pad + 11 * u, base - boxH + 24 * u);
     c.restore();
   }
 
   // ---------------------------------------------------------------- output
 
   private finish(): void {
+    if (this.disposed) return; // stopped by a discard: there is nobody left to show it to
     const type = this.recorder?.mimeType || this.type || 'video/webm';
     const blob = new Blob(this.chunks, { type });
     const url = URL.createObjectURL(blob);
-    this.result = { blob, url, type, webm: isWebm(type) };
+    this.result = { blob, url, type, webm: isWebm(type), seconds: Math.max(1, Math.round(this.recorded)) };
     this.phase = 'preview';
     this.onState({ phase: 'preview', progress: 1, webm: this.result.webm });
     this.onDone(this.result);
@@ -223,6 +248,7 @@ export class ClipStudio {
 
   /** Stop and release everything (discard, or teardown on song change). */
   dispose(): void {
+    this.disposed = true;
     try {
       if (this.recorder && this.recorder.state !== 'inactive') this.recorder.stop();
     } catch {

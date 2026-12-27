@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   addToQueue,
+  clearAround,
   currentId,
   emptyQueue,
+  enqueue,
   move,
   next,
   playNext,
@@ -105,6 +107,35 @@ describe('queue edits', () => {
     const q = move(start(IDS, 'b'), 3, 0); // move 'd' to the front
     expect(q.order[0]).toBe('d');
     expect(currentId(q)).toBe('b');
+  });
+});
+
+describe('enqueue and clear', () => {
+  it('adds a song once, however often it is asked for', () => {
+    const q = enqueue(enqueue(start(IDS, 'a'), 'z'), 'z');
+    expect(q.order).toEqual([...IDS, 'z']);
+  });
+
+  it('leaves the current song alone, and brings a played one back to the end', () => {
+    const q = next(start(IDS, 'a')); // current = b
+    expect(enqueue(q, 'b')).toBe(q);
+    const again = enqueue(q, 'a');
+    expect(again.order).toEqual(['b', 'c', 'd', 'a']);
+    expect(currentId(again)).toBe('b');
+  });
+
+  it('clearing keeps only the current song', () => {
+    const q = clearAround(next(start(IDS, 'a')));
+    expect(q.order).toEqual(['b']);
+    expect(currentId(q)).toBe('b');
+    expect(clearAround(emptyQueue()).index).toBe(-1);
+  });
+
+  it('a removed song is gone from the history too, so Previous cannot reach it', () => {
+    let q = next(next(start(IDS, 'a'))); // a, b, c
+    q = removeAt(q, 1);
+    expect(q.history).not.toContain('b');
+    expect(currentId(previous(q))).toBe('a');
   });
 });
 

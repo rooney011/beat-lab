@@ -10,7 +10,7 @@ const THREE = [
 ];
 
 async function openLibrary(page: import('@playwright/test').Page): Promise<void> {
-  await page.locator('#coverLibrary').click();
+  await page.locator('#navLibrary').click();
   await expect(page.locator('[data-testid="library"]')).toBeVisible();
 }
 

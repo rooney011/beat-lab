@@ -36,11 +36,13 @@ export class CoverArt {
   }
 
   /** Decode embedded art. Resolves true when it was decoded and is still current. */
-  async load(pic: Picture | undefined): Promise<boolean> {
+  async load(pic: Picture | Blob | undefined): Promise<boolean> {
     const token = ++this.token;
-    if (!pic || pic.data.length < 100 || typeof createImageBitmap !== 'function') return false;
+    if (!pic || typeof createImageBitmap !== 'function') return false;
+    const image = pic instanceof Blob ? pic : new Blob([pic.data as BlobPart], { type: pic.mime });
+    if (image.size < 100) return false;
     try {
-      const bmp = await createImageBitmap(new Blob([pic.data as BlobPart], { type: pic.mime }));
+      const bmp = await createImageBitmap(image);
       if (token !== this.token) {
         bmp.close();
         return false;

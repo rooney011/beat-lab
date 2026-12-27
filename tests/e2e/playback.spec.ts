@@ -16,7 +16,7 @@ async function importThree(page: Page): Promise<void> {
   await page.evaluate(() =>
     (window as unknown as { beatLab: { set: (s: { autoHide: boolean }) => void } }).beatLab.set({ autoHide: false }),
   );
-  await page.locator('#coverLibrary').click();
+  await page.locator('#navLibrary').click();
   await expect(page.locator('[data-testid="library"]')).toBeVisible();
   await page.locator('.lib-import input[type="file"]').setInputFiles(THREE);
   await page.getByRole('tab', { name: 'Songs' }).click();
@@ -76,10 +76,64 @@ test('the queue survives a reload', async ({ page }) => {
   await page.waitForTimeout(1800); // let the debounced play-state save land
   await page.reload();
 
-  await page.locator('#coverLibrary').click();
+  await page.locator('#navLibrary').click();
   await expect(page.locator('[data-testid="library"]')).toBeVisible();
   await page.getByRole('tab', { name: 'Queue' }).click();
   await expect(page.locator('.lib-row')).toHaveCount(3);
+});
+
+test('songs can be added to the queue, moved, taken out and cleared', async ({ page }) => {
+  await importThree(page);
+  // Play the album of one, so the queue starts with a single song.
+  await page.getByRole('tab', { name: 'Albums' }).click();
+  await page.locator('.lib-album', { hasText: 'Proof Sheets' }).click();
+  await page.getByRole('button', { name: 'Play all' }).click();
+  await expect(page.locator('#npTitle')).toHaveText('Midnight Signal', { timeout: 15_000 });
+
+  await page.locator('#navLibrary').click();
+  await page.getByRole('button', { name: 'Albums' }).click();
+  await page.getByRole('tab', { name: 'Songs' }).click();
+  await page.getByRole('button', { name: 'Add hype-128 to queue' }).click();
+  await page.getByRole('button', { name: 'Add grit-150 to queue' }).click();
+  await page.getByRole('button', { name: 'Add grit-150 to queue' }).click(); // once is enough
+  await page.getByRole('tab', { name: 'Queue' }).click();
+  const titles = page.locator('.lib-queue .lib-row__title');
+  await expect(titles).toHaveText(['Midnight Signal', 'hype-128', 'grit-150']);
+
+  // Keyboard: the handle takes the arrow keys and keeps the focus.
+  const handle = page.getByRole('button', { name: /^Move grit-150/ });
+  await handle.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(titles).toHaveText(['Midnight Signal', 'grit-150', 'hype-128']);
+  await expect(handle).toBeFocused();
+
+  // Pointer: drag it back down one row.
+  const box = (await handle.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 64, { steps: 6 });
+  await expect(page.locator('.lib-qrow.is-held')).toHaveCount(1);
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+  await expect(titles).toHaveText(['Midnight Signal', 'hype-128', 'grit-150']);
+
+  await page.getByRole('button', { name: 'Remove hype-128 from the queue' }).click();
+  await expect(titles).toHaveText(['Midnight Signal', 'grit-150']);
+
+  // Clearing leaves the song that is playing alone.
+  await page.getByRole('button', { name: 'Clear queue' }).click();
+  await expect(titles).toHaveText(['Midnight Signal']);
+  await expect(page.locator('#npTitle')).toHaveText('Midnight Signal');
+  await expect(page.locator('#btnPlay')).toHaveAttribute('aria-label', 'Pause');
+});
+
+test("the library learns a song's tempo and mood without playing it", async ({ page }) => {
+  await importThree(page);
+  const row = page.locator('.lib-row', { hasText: 'grit-150' });
+  await expect(row.locator('.lib-mood')).toHaveText(/^Grit/, { timeout: 30_000 });
+  await expect(row.locator('.lib-mood')).toHaveClass(/is-guess/);
+  await expect(row.locator('.c-bpm')).toHaveText(/^15[01]$/);
 });
 
 test('the OS media session reflects the current track', async ({ page }) => {

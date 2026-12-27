@@ -53,8 +53,8 @@
         <button id="miniOpen" class="mini__open" type="button" aria-label="Open Now Playing">
           <canvas id="miniArt" class="mini__art" width="96" height="96" aria-hidden="true"></canvas>
           <span class="mini__info">
-            <span id="miniTitle" class="mini__title">No track</span>
-            <span id="miniArtist" class="mono mini__artist"></span>
+            <span id="miniTitle" class="disp mini__title">No track</span>
+            <span id="miniArtist" class="mini__artist"></span>
           </span>
         </button>
         <button id="miniPlay" class="btn btn--icon mini__btn" type="button" aria-label="Play">
@@ -71,48 +71,106 @@
       </div>
 
       <section id="cover" class="cover" aria-labelledby="coverTitle">
-        <p class="mono cover__slug">Run 001 · audio-reactive press</p>
-        <h1 id="coverTitle" class="disp cover__name"><span>BEAT</span><span>LAB</span></h1>
-        <div class="cover__panel">
-          <p class="cover__tag">Play music and watch a print run misfire in time with it.</p>
+        <img class="cover__burst" src="/art/burst-blue.svg" alt="" />
+        <span class="tone cover__tone" aria-hidden="true"></span>
+        <div class="cover__crew" aria-hidden="true">
+          <img class="bob cover__kiko" src="/art/kiko.webp" width="482" height="733" alt="" />
+          <img class="bob cover__tape" src="/art/tape.webp" width="593" height="741" alt="" />
+          <img class="bob cover__sol" src="/art/sol.webp" width="582" height="870" alt="" />
+          <img class="bob cover__pip" src="/art/pip.webp" width="677" height="675" alt="" />
+        </div>
+        <p class="mono cover__slug">Run 002 · audio-reactive press</p>
+        <div class="cover__main">
+          <h1 id="coverTitle" class="disp cover__name"><span>BEAT</span> <span>LAB</span></h1>
+          <div class="cover__panel">
+            <p class="cover__tag">Play music and watch a print run misfire in time with it.</p>
+            <div class="cover__row">
+              <button id="coverFile" class="btn cta" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 3h8l4 4v14H6zM14 3v4h4M12 18v-6M9 15l3-3 3 3"></path></svg
+                >Open a file
+              </button>
+              <button id="coverLibrary" class="btn" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg
+                >Library
+              </button>
+              <button id="coverMic" class="btn" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
+                >Use mic
+              </button>
+              <button id="coverTab" class="btn" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 5v4"></path></svg
+                >Share a tab
+              </button>
+            </div>
+            <p class="cover__hint">Or drop a song, and its .lrc for lyrics, anywhere on this page.</p>
+          </div>
+        </div>
+        <div class="cover__foot">
           <p class="cover__warn">
             <svg class="ic ic--sm" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3l10 18H2zM12 10v5M12 18v1"></path></svg
-            >Contains flashing and fast motion. Calm mode limits both.
+              <path d="M12 4l9 16H3zM12 10v4M12 17v.1"></path></svg
+            ><span class="cover__more">Contains flashing and fast motion.</span
+            ><span class="cover__less">Flashing and fast motion</span>
+          </p>
+          <button id="coverCalm" class="switch" type="button" role="switch" aria-checked="false">
+            <span class="switch__l">Calm<span class="cover__more"> mode</span></span
+            ><span class="switch__t" aria-hidden="true"></span>
+          </button>
+          <p class="cover__priv">
+            Audio is analysed on your device and never uploaded. Lyrics lookups send only the artist and title to
+            <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>.
           </p>
         </div>
-        <div class="cover__row">
-          <button id="coverFile" class="btn cta" type="button">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4"></path></svg>Open
-            a file
-          </button>
-          <button id="coverMic" class="btn" type="button">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
-            >Use mic
-          </button>
-          <button id="coverTab" class="btn" type="button">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3z"></path></svg>Share a tab
-          </button>
-          <button id="coverLibrary" class="btn" type="button">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg
-            >Library
-          </button>
-          <button id="coverCalm" class="switch" type="button" role="switch" aria-checked="false">
-            <span class="switch__t" aria-hidden="true"></span><span class="label">Calm mode</span>
-          </button>
-        </div>
-        <p class="mono cover__hint">Or drop a song (and its .lrc for lyrics) anywhere</p>
-        <p class="cover__foot">
-          Audio is analysed on your device and never uploaded. Lyrics lookups send only the artist and title to
-          <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>.
-        </p>
       </section>
 
-      <section id="library-root" class="library-root" aria-label="Library" hidden></section>
+      <section id="input" class="page input" aria-labelledby="inputTitle" hidden>
+        <img class="input__burst" src="/art/burst-pink.svg" alt="" />
+        <span class="tone input__tone" aria-hidden="true"></span>
+        <img class="bob input__tape" src="/art/keys.webp" width="581" height="845" alt="" />
+        <img class="bob input__sol" src="/art/sol.webp" width="582" height="870" alt="" />
+        <div class="input__main">
+          <h2 id="inputTitle" class="disp input__title" tabindex="-1">Live input</h2>
+          <div id="srcMic" class="source">
+            <span class="source__ic"
+              ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
+            ></span>
+            <div class="source__t">
+              <h3 class="disp">Microphone</h3>
+              <p id="srcMicNote">Point it at a speaker, or sing.</p>
+            </div>
+            <button id="btnMic" class="btn" type="button">Use mic</button>
+          </div>
+          <div id="srcTab" class="source">
+            <span class="source__ic"
+              ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 5v4"></path></svg
+            ></span>
+            <div class="source__t">
+              <h3 class="disp">Share a tab</h3>
+              <p id="srcTabNote">Play music in another browser tab and share its sound.</p>
+            </div>
+            <button id="btnTab" class="btn" type="button">Choose tab</button>
+          </div>
+          <p class="input__note">
+            Sound is analysed on your device and never uploaded. Live input has no timeline, so lyrics and seeking are
+            off.
+          </p>
+        </div>
+      </section>
 
-      <div class="mast"><h2 class="disp word">BEAT LAB</h2></div>
+      <section id="library-root" class="page library-root" aria-label="Library" hidden></section>
+
+      <button id="btnCover" class="mast" type="button" aria-label="BEAT LAB, cover">
+        <span class="disp word" aria-hidden="true">BEAT LAB</span>
+      </button>
+      <button id="pageOpen" class="btn page-open" type="button">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h8l4 4v14H6zM14 3v4h4M12 18v-6M9 15l3-3 3 3"></path></svg
+        >Open a file
+      </button>
 
       <div class="chrome pos-top">
         <div class="modes" role="group" aria-label="Stage mode">
@@ -170,6 +228,10 @@
         <section id="np" class="np" aria-label="Player">
           <div class="np__song">
             <canvas id="art" class="np__art" role="img" aria-label="Cover art"></canvas>
+            <span id="npTile" class="np__tile" aria-hidden="true" hidden
+              ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
+            ></span>
             <div class="np__info">
               <div id="npTitle" class="disp np__title">No track yet</div>
               <div id="npArtist" class="np__artist">Open a file to start</div>
@@ -229,10 +291,14 @@
                 aria-label="Position"
               />
             </div>
-            <span id="npFill" class="np__fill" aria-hidden="true"></span>
+            <canvas id="npMeter" class="np__meter" role="img" aria-label="Input level" hidden></canvas>
             <span id="timeR" class="time"></span>
           </div>
           <div class="np__acts">
+            <button id="btnStopLive" class="btn np__line np__stop" type="button" hidden>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6 6h12v12H6z"></path></svg
+              >Stop
+            </button>
             <button id="btnClip" class="btn np__line" type="button" aria-label="Record a clip">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"></path>
@@ -292,218 +358,317 @@
         </section>
       </div>
 
-      <div id="clip" class="clip" hidden aria-live="polite">
-        <div id="clipRec" class="clip__card" hidden>
-          <div class="clip__ring">
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="clip__ring-bg" cx="60" cy="60" r="54"></circle>
-              <circle id="clipArc" class="clip__ring-arc" cx="60" cy="60" r="54"></circle>
-            </svg>
-            <span id="clipCount" class="disp"></span>
+      <section id="clip" class="clip" role="dialog" aria-modal="true" aria-label="Clip" hidden>
+        <div id="clipRec" class="clip__rec" hidden>
+          <div class="clip__opts">
+            <h2 id="clipTitle" class="disp">Record a clip</h2>
+            <div class="clip__shape" role="group" aria-label="Clip shape">
+              <button id="clipTall" type="button" aria-pressed="true">9:16</button>
+              <button id="clipSquare" type="button" aria-pressed="false">Square</button>
+            </div>
+            <button id="clipSound" class="switch switch--wide" type="button" role="switch" aria-checked="true">
+              <span class="switch__l">Record with audio</span><span class="switch__t" aria-hidden="true"></span>
+            </button>
+            <p id="clipSoundNote" class="clip__small"></p>
           </div>
-          <p id="clipHint" class="mono"></p>
-          <button id="clipStop" class="btn" type="button">Stop</button>
-        </div>
-        <div id="clipPreview" class="clip__card" hidden>
-          <video id="clipVideo" class="clip__video" playsinline controls></video>
-          <p id="clipNote" class="mono"></p>
-          <div class="clip__actions">
-            <button id="clipShare" class="btn btn--primary" type="button">Share</button>
-            <button id="clipSave" class="btn" type="button">Save</button>
-            <button id="clipDiscard" class="btn" type="button">Discard</button>
+          <div id="clipView" class="clip__view">
+            <span id="clipBadge" class="clip__badge"
+              ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0"></path>
+                <path class="solid" d="M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"></path></svg
+              ><span id="clipBadgeText">Recording</span></span
+            >
           </div>
-          <p class="clip__rights mono">Posting copyrighted music is your responsibility.</p>
+          <div class="clip__time">
+            <div class="clip__ring">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="clip__ring-bg" cx="60" cy="60" r="52"></circle>
+                <circle id="clipArc" class="clip__ring-arc" cx="60" cy="60" r="52"></circle>
+              </svg>
+              <span id="clipCount" class="disp"></span>
+            </div>
+            <p id="clipHint" class="clip__hint"></p>
+            <p id="clipWhy" class="clip__small"></p>
+            <button id="clipStop" class="btn" type="button">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M6 6h12v12H6z"></path></svg
+              ><span id="clipStopText">Stop</span>
+            </button>
+          </div>
         </div>
-      </div>
+        <div id="clipPreview" class="clip__done" hidden>
+          <span class="tone clip__tone" aria-hidden="true"></span>
+          <img class="clip__burst" src="/art/burst-yellow.svg" alt="" />
+          <div id="clipFrame" class="clip__frame">
+            <video id="clipVideo" playsinline preload="auto"></video>
+            <div class="clip__bar">
+              <button id="clipPlay" type="button" aria-label="Play clip">
+                <svg class="ic ic--fill" viewBox="0 0 24 24" aria-hidden="true">
+                  <path id="clipPlayIcon" d="M7 4l13 8-13 8z"></path>
+                </svg>
+              </button>
+              <input
+                id="clipSeek"
+                type="range"
+                min="0"
+                max="15"
+                step="0.1"
+                value="0"
+                aria-label="Position in the clip"
+              />
+              <span id="clipClock" class="time">0:00 / 0:15</span>
+            </div>
+          </div>
+          <div class="clip__card">
+            <h2 class="disp">Hot off the press</h2>
+            <p id="clipNote"></p>
+            <div class="clip__actions">
+              <button id="clipShare" class="btn cta" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8"></path></svg
+                >Share
+              </button>
+              <button id="clipSave" class="btn" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v12M7 10l5 5 5-5M5 19h14"></path></svg
+                >Save
+              </button>
+              <button id="clipDiscard" class="btn" type="button">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"></path></svg
+                >Discard
+              </button>
+            </div>
+            <p class="clip__rights">Posting copyrighted music is your responsibility.</p>
+          </div>
+        </div>
+        <p id="clipLive" class="vh" role="status"></p>
+      </section>
 
       <button id="btnUnclean" class="btn unclean" type="button" hidden>Show controls</button>
 
-      <aside id="drawer" class="drawer" aria-labelledby="drawerTitle" hidden>
-        <div class="drawer__head">
-          <h2 id="drawerTitle" class="disp" tabindex="-1">Settings</h2>
-          <button id="btnCloseDrawer" class="btn btn--icon" type="button" aria-label="Close settings">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
-          </button>
-        </div>
-        <div>
-          <h3 class="label muted">Effects</h3>
-          <div id="fxList"></div>
-        </div>
-        <div>
-          <h3 class="label muted">Band</h3>
-          <div class="srow">
-            <span
-              ><span class="sname">Line-up</span
-              ><span class="shint">Four players and two dancers, or all six playing.</span></span
-            ><span class="segs" role="group" aria-label="Line-up in Band mode" data-segs="lineup"></span>
+      <section id="settings" class="page settings" aria-labelledby="settingsTitle" hidden>
+        <header class="banner banner--paper">
+          <span class="tone banner__tone" aria-hidden="true"></span>
+          <img class="bob banner__crew banner__crew--tape" src="/art/tape.webp" width="593" height="741" alt="" />
+          <h2 id="settingsTitle" class="disp banner__title" tabindex="-1">Settings</h2>
+          <p class="banner__note">Saved on this device. Your audio never leaves it.</p>
+        </header>
+        <div class="settings__cols">
+          <div class="settings__col">
+            <section class="scard scard--pink">
+              <h3 class="disp">Effects</h3>
+              <div class="srow">
+                <span><span class="sname">Change look with the song</span></span
+                ><button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  data-auto
+                  aria-checked="true"
+                  aria-label="Change look with the song"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div id="fxList"></div>
+            </section>
+            <section class="scard scard--sky">
+              <h3 class="disp">Mood</h3>
+              <div class="srow">
+                <span
+                  ><span class="sname">AI mood</span
+                  ><span class="shint"
+                    >Runs on this device after the first 8 seconds. Off keeps the quick read.</span
+                  ></span
+                ><button class="switch" type="button" role="switch" data-toggle="aiMood" aria-label="AI mood">
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Colours from cover art</span
+                  ><span class="shint">Tints the stage and the album page.</span></span
+                ><button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  data-toggle="coverColours"
+                  aria-label="Colours from cover art"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+            </section>
+            <section class="scard scard--yellow">
+              <h3 class="disp">Performance</h3>
+              <div class="srow srow--seg">
+                <span
+                  ><span class="sname">Quality</span><span id="scaleText" class="shint">Render scale 1.00×</span></span
+                ><span class="segs" role="group" aria-label="Quality" data-segs="quality"></span>
+              </div>
+            </section>
+          </div>
+          <div class="settings__col">
+            <section class="scard scard--yellow">
+              <h3 class="disp">Ink crew</h3>
+              <div class="srow srow--seg">
+                <span
+                  ><span class="sname">In Band mode</span
+                  ><span class="shint">Four players and two dancers, or all six playing.</span></span
+                ><span class="segs" role="group" aria-label="Line-up in Band mode" data-segs="lineup"></span>
+              </div>
+              <ul class="crew">
+                <li class="crew__sky">
+                  <img class="crew__i" src="/art/kiko.webp" width="482" height="733" alt="" />Kiko
+                </li>
+                <li class="crew__yellow">
+                  <img class="crew__i" src="/art/sol.webp" width="582" height="870" alt="" />Sol
+                </li>
+                <li class="crew__pink">
+                  <img class="crew__i" src="/art/drums.webp" width="1048" height="760" alt="" />Boon
+                </li>
+                <li class="crew__red">
+                  <img class="crew__i" src="/art/keys.webp" width="581" height="845" alt="" />Tape
+                </li>
+                <li class="crew__paper">
+                  <img class="crew__i" src="/art/pip.webp" width="677" height="675" alt="" />Pip
+                </li>
+                <li class="crew__sky">
+                  <img class="crew__i" src="/art/headspin.webp" width="702" height="696" alt="" />Riso
+                </li>
+              </ul>
+            </section>
+            <section class="scard scard--red">
+              <h3 class="disp">Audio</h3>
+              <div class="srange">
+                <span class="srange__h"
+                  ><label for="syncRange">Visual sync delay</label><span class="time" data-sync-val></span
+                ></span>
+                <input id="syncRange" class="srange__i" type="range" min="0" max="400" step="10" value="0" />
+                <span class="shint">Raise it if visuals land before you hear the hit (common with Bluetooth).</span>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Estimate delay automatically</span
+                  ><span class="shint">From your audio output's reported latency.</span></span
+                ><button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  data-sync-auto
+                  aria-label="Estimate delay automatically"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="srange">
+                <span class="srange__h"
+                  ><label for="crossRange">Crossfade</label><span class="time" data-cross-val></span
+                ></span>
+                <input id="crossRange" class="srange__i" type="range" min="0" max="12" step="1" value="0" />
+                <span class="shint">Overlap between songs in the queue.</span>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Auto-mix</span
+                  ><span class="shint">Matches beats between songs that are close in tempo.</span></span
+                ><button
+                  id="autoMix"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Auto-mix"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Record clips with sound</span
+                  ><span class="shint">Off records the picture only, for posting copyrighted songs.</span></span
+                ><button
+                  id="clipAudio"
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Record clips with sound"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Look up lyrics online</span
+                  ><span class="shint">Sends only the artist and title to LRCLIB.</span></span
+                ><button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  data-toggle="lyricsOnline"
+                  aria-label="Look up lyrics online"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+            </section>
+          </div>
+          <div class="settings__col">
+            <section class="scard scard--paper">
+              <h3 class="disp">Comfort and access</h3>
+              <div class="srow srow--seg">
+                <span
+                  ><span class="sname">Reduce motion</span
+                  ><span class="shint">Follows your system by default.</span></span
+                ><span class="segs" role="group" aria-label="Reduce motion" data-segs="motion"></span>
+              </div>
+              <div class="srow srow--seg">
+                <span><span class="sname">Flash limit</span><span class="shint">Cannot be turned off.</span></span
+                ><span class="segs" role="group" aria-label="Flash limit" data-segs="strict"></span>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Flashes this second</span
+                  ><span id="clampText" class="shint">Safety clamps so far: 0</span></span
+                ><span id="flashText" class="time">0 of 3</span>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Hide controls when idle</span
+                  ><span class="shint">After 2.5 seconds while playing.</span></span
+                ><button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  data-toggle="autoHide"
+                  aria-label="Hide controls when idle"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="srow">
+                <span
+                  ><span class="sname">Single-key shortcuts</span
+                  ><span class="shint">Press ? to see them all.</span></span
+                ><button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  data-toggle="shortcuts"
+                  aria-label="Single-key shortcuts"
+                >
+                  <span class="switch__t" aria-hidden="true"></span>
+                </button>
+              </div>
+            </section>
+            <section class="scard scard--pink scard--keys">
+              <h3 class="disp">Shortcuts</h3>
+              <dl id="keyList" class="keys"></dl>
+            </section>
           </div>
         </div>
-        <div>
-          <h3 class="label muted">Mood</h3>
-          <div class="srow">
-            <span
-              ><span class="sname">AI mood (on-device model)</span
-              ><span class="shint">Hears the audio with a pre-trained model. Off keeps the quick read.</span></span
-            ><button
-              class="switch"
-              type="button"
-              role="switch"
-              data-toggle="aiMood"
-              aria-label="AI mood (on-device model)"
-            >
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Colours from cover art</span
-              ><span class="shint">Tint the ink plates toward the embedded cover's colours.</span></span
-            ><button
-              class="switch"
-              type="button"
-              role="switch"
-              data-toggle="coverColours"
-              aria-label="Colours from cover art"
-            >
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-        </div>
-        <div>
-          <h3 class="label muted">Accessibility</h3>
-          <div class="srow">
-            <span
-              ><span class="sname">Reduce motion</span><span class="shint">Follows your system by default.</span></span
-            ><span class="segs" role="group" aria-label="Reduce motion" data-segs="motion"></span>
-          </div>
-          <div class="srow">
-            <span><span class="sname">Flash limit</span><span class="shint">Cannot be turned off.</span></span
-            ><span class="segs" role="group" aria-label="Flash limit" data-segs="strict"></span>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Flashes this second</span
-              ><span id="clampText" class="shint">Safety clamps so far: 0</span></span
-            ><span class="sync-ctl"
-              ><span id="flashMeter" class="meter" aria-hidden="true"><i></i><i></i><i></i></span
-              ><span id="flashText" class="time">0 / 3</span></span
-            >
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Hide controls when idle</span
-              ><span class="shint">After 2.5 s while playing.</span></span
-            ><button
-              class="switch"
-              type="button"
-              role="switch"
-              data-toggle="autoHide"
-              aria-label="Hide controls when idle"
-            >
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Single-key shortcuts</span><span class="shint">Press ? to see them all.</span></span
-            ><button
-              class="switch"
-              type="button"
-              role="switch"
-              data-toggle="shortcuts"
-              aria-label="Single-key shortcuts"
-            >
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-        </div>
-        <div>
-          <h3 class="label muted">Audio</h3>
-          <div class="srow">
-            <span
-              ><span class="sname">Visual sync delay</span
-              ><span class="shint"
-                >Raise it if visuals land before you hear the hit (common with Bluetooth).</span
-              ></span
-            ><span class="sync-ctl"
-              ><button class="btn btn--icon" type="button" data-sync="-20" aria-label="Less visual delay">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button
-              ><span class="time" data-sync-val>0 ms</span
-              ><button class="btn btn--icon" type="button" data-sync="20" aria-label="More visual delay">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></button
-            ></span>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Crossfade</span
-              ><span class="shint">Overlap between tracks in the queue (0 = none).</span></span
-            ><span class="sync-ctl"
-              ><button class="btn btn--icon" type="button" data-cross="-1" aria-label="Less crossfade">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg></button
-              ><span class="time" data-cross-val>4s</span
-              ><button class="btn btn--icon" type="button" data-cross="1" aria-label="More crossfade">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"></path></svg></button
-            ></span>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Auto-mix</span
-              ><span class="shint">Beat-match tempo-matched analysed tracks like a DJ set.</span></span
-            ><button id="autoMix" class="switch" type="button" role="switch" aria-checked="true" aria-label="Auto-mix">
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Auto-estimate delay</span
-              ><span class="shint">From your audio output's reported latency.</span></span
-            ><button class="switch" type="button" role="switch" data-sync-auto aria-label="Auto-estimate delay">
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Record clips with sound</span
-              ><span class="shint">Off records the picture only, for posting copyrighted songs.</span></span
-            ><button
-              id="clipAudio"
-              class="switch"
-              type="button"
-              role="switch"
-              aria-checked="true"
-              aria-label="Record clips with sound"
-            >
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-          <div class="srow">
-            <span
-              ><span class="sname">Look up lyrics online</span
-              ><span class="shint">Sends artist and title to LRCLIB. Off: only .lrc files you add.</span></span
-            ><button
-              class="switch"
-              type="button"
-              role="switch"
-              data-toggle="lyricsOnline"
-              aria-label="Look up lyrics online"
-            >
-              <span class="switch__t" aria-hidden="true"></span>
-            </button>
-          </div>
-        </div>
-        <div>
-          <h3 class="label muted">Performance</h3>
-          <div class="srow">
-            <span><span class="sname">Quality</span><span id="scaleText" class="shint">Render scale 1.00×</span></span
-            ><span class="segs" role="group" aria-label="Quality" data-segs="quality"></span>
-          </div>
-        </div>
-        <p class="shint drawer__note">
-          Audio is analysed on this device and never recorded or uploaded. Mood starts as a quick read from tempo, hit
-          density and brightness after 8 seconds, then a pre-trained model on your device refines it (if AI mood is on).
-          For synced lyrics, name files "Artist - Title" or pick a song and its .lrc file together.
-        </p>
-      </aside>
+      </section>
 
       <div id="scrim" class="scrim" hidden>
         <section id="card" class="card" role="dialog" aria-modal="true" aria-labelledby="cardTitle" tabindex="-1">
@@ -515,7 +680,7 @@
       </div>
 
       <button id="wake" class="btn wake cap" type="button" hidden>Tap to start sound</button>
-      <div class="drop" aria-hidden="true"><span class="disp">DROP TO PLAY</span></div>
+      <div class="drop" aria-hidden="true"><span id="dropText" class="disp">DROP TO PLAY</span></div>
       <div id="toast" class="toast" role="status" hidden>
         <span id="toastKick" class="mono tk">INFO</span><span id="toastMsg"></span>
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalize, searchTracks } from '../../src/library/search';
+import { markMatches, matches, normalize, searchTracks } from '../../src/library/search';
 import type { Track } from '../../src/library/types';
 
 function track(p: Partial<Track>): Track {
@@ -51,5 +51,31 @@ describe('searchTracks', () => {
 
   it('finds nothing when a term is absent', () => {
     expect(searchTracks(lib, 'beyonce debussy')).toHaveLength(0);
+  });
+});
+
+describe('matches and markMatches', () => {
+  it('wants every word, in any order, ignoring case and accents', () => {
+    expect(matches('Beyoncé Halo', 'halo beyonce')).toBe(true);
+    expect(matches('Beyoncé Halo', 'halo lemonade')).toBe(false);
+    expect(matches('Anything', '  ')).toBe(false);
+  });
+
+  it('marks the original letters, accents included', () => {
+    expect(markMatches('Beyoncé', 'ce')).toEqual([
+      { text: 'Beyon', hit: false },
+      { text: 'cé', hit: true },
+    ]);
+    expect(markMatches('Neon Neon', 'ne').filter((p) => p.hit)).toHaveLength(2);
+    expect(markMatches('Plain', '')).toEqual([{ text: 'Plain', hit: false }]);
+  });
+
+  it('never loses or repeats a letter', () => {
+    const name = 'Ünder Ærø 夜 🎧 mix';
+    expect(
+      markMatches(name, 'er mi 夜')
+        .map((p) => p.text)
+        .join(''),
+    ).toBe(name);
   });
 });

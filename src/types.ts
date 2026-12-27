@@ -90,17 +90,29 @@ export interface ClipUi {
   url: string | null;
   /** WebM result — warn that it may not post to some social apps. */
   webm: boolean;
+  aspect: '9:16' | '1:1';
+  /** Seconds asked for while recording, then seconds actually captured. */
+  seconds: number;
+  /** Pixel size of the video. */
+  w: number;
+  h: number;
+  /** The clip was recorded with its sound. */
+  sound: boolean;
+  /** It started just before the song's drop. */
+  drop: boolean;
 }
 
 export interface AppState {
-  screen: 'cover' | 'live' | 'library';
+  /** `live` is Now playing (the stage), `input` the Live input page. Settings opens over any of them. */
+  screen: 'cover' | 'live' | 'library' | 'input';
   leaving: boolean;
   source: SourceId | null;
   playing: boolean;
   requesting: SourceId | null;
   micDenied: boolean;
   card: CardId | null;
-  drawer: boolean;
+  /** The Settings page is open. */
+  settings: boolean;
   hud: boolean;
   dim: number;
   auto: boolean;

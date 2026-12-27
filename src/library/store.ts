@@ -4,6 +4,7 @@ import {
   getAllFolders,
   getAllTracks,
   getAnalysis,
+  getCover,
   getPlayState,
   putAnalysis,
   putCoverOnce,
@@ -26,14 +27,20 @@ import { AnalysisRunner } from './analysis';
 import { planTransition, type TransitionPlan } from '../analysis/mix';
 import { type EnergyArc, orderByArc, type OrderItem } from '../analysis/order';
 import { measuredGainDb, replayGainDb } from './loudness';
+import { traitsOf } from './traits';
+import type { MoodId } from '../types';
 import { parseMeta } from './meta';
 import {
+  clearAround,
   currentId as queueCurrentId,
   emptyQueue,
+  enqueue,
+  move as queueMoveItem,
   next as queueNext,
   playNow,
   previous as queuePrevious,
   type QueueState,
+  removeAt,
   type RepeatMode,
   setRepeat,
   setShuffle,
@@ -52,9 +59,12 @@ export interface ScanProgress {
   label: string;
 }
 
-/** Leaving the library screen is the host app's job (the transport handles actual playback). */
-export interface LibraryBridge {
-  close(): void;
+/** What the library needs to know about the app around it. */
+export interface Host {
+  /** The current queue song: playing, paused, or only remembered from last time. */
+  play: 'playing' | 'paused' | 'off';
+  /** Setting: take colours from cover art. */
+  coverColours: boolean;
 }
 
 // ---------------------------------------------------------------- state
@@ -67,6 +77,9 @@ export const albumKey = signal<string | null>(null);
 export const scan = signal<ScanProgress | null>(null);
 export const storage = signal<{ usage: number; quota: number } | null>(null);
 export const loaded = signal(false);
+/** The artist whose albums are open (artists with one album go straight to it). */
+export const artistName = signal<string | null>(null);
+export const host = signal<Host>({ play: 'off', coverColours: true });
 
 export const folderPickerSupported =
   typeof window !== 'undefined' &&
@@ -74,12 +87,15 @@ export const folderPickerSupported =
 
 export const results = computed(() => searchTracks(tracks.value, query.value));
 
-let bridge: LibraryBridge | null = null;
-export function setBridge(b: LibraryBridge): void {
-  bridge = b;
+export function setHost(h: Host): void {
+  const cur = host.value;
+  if (cur.play !== h.play || cur.coverColours !== h.coverColours) host.value = h;
 }
-export function closeLibrary(): void {
-  bridge?.close();
+
+/** Short messages go through the app's own toast. */
+let notify: (msg: string) => void = () => {};
+export function setNotify(fn: (msg: string) => void): void {
+  notify = fn;
 }
 
 let cancelled = false;
@@ -107,6 +123,46 @@ export async function initLibrary(): Promise<void> {
   folders.value = fs;
   storage.value = est;
   loaded.value = true;
+  void fillTraits();
+}
+
+/** Change stored tracks, on screen and in the database. */
+function patchTracks(patches: Map<string, Partial<Track>>): void {
+  if (!patches.size) return;
+  const changed: Track[] = [];
+  tracks.value = tracks.value.map((t) => {
+    const p = patches.get(t.id);
+    if (!p) return t;
+    const next = { ...t, ...p };
+    changed.push(next);
+    return next;
+  });
+  void putTracks(changed);
+}
+
+/** Songs analysed before tempo, key and energy were kept on the track: copy them over once. */
+async function fillTraits(): Promise<void> {
+  const patches = new Map<string, Partial<Track>>();
+  for (const t of tracks.value) {
+    if (t.energy !== undefined) continue;
+    const a = await getAnalysis(t.id);
+    if (a) patches.set(t.id, traitPatch(t, a, t.loudness?.lufs));
+  }
+  patchTracks(patches);
+}
+
+function traitPatch(t: Track, a: TrackAnalysis, lufs?: number): Partial<Track> {
+  const traits = traitsOf(a, lufs);
+  // A mood that was heard while the song played always beats the estimate from the file.
+  return !a.mood || (t.mood && t.moodBy !== 'guess') ? traits : { ...traits, mood: a.mood.id, moodBy: 'guess' };
+}
+
+/** The app read a library song's mood while it played: remember it. The model's read outranks the quick one. */
+export function noteMood(id: string, mood: MoodId, ai: boolean): void {
+  const t = trackById(id);
+  const by = ai ? 'ai' : 'quick';
+  if (!t || (!ai && t.moodBy === 'ai') || (t.mood === mood && t.moodBy === by)) return;
+  patchTracks(new Map([[id, { mood, moodBy: by }]]));
 }
 
 async function refreshStorage(): Promise<void> {
@@ -174,6 +230,7 @@ async function runIngest(
   cancelled = false;
   const hashes = existingHashes();
   let done = 0;
+  let added = 0;
   let firstEver = tracks.value.length === 0;
   const pending: Track[] = [];
   scan.value = { done, total, label };
@@ -204,6 +261,7 @@ async function runIngest(
     }
     if (track) {
       pending.push(track);
+      added++;
       if (pending.length >= BATCH) await flush();
     }
     done++;
@@ -215,6 +273,7 @@ async function runIngest(
   }
   await flush();
   scan.value = null;
+  notify(added ? `${added} ${added === 1 ? 'song' : 'songs'} added` : 'No new songs found');
   void refreshStorage();
 }
 
@@ -222,7 +281,10 @@ async function runIngest(
 
 export async function importFiles(fileList: FileList | File[]): Promise<void> {
   const files = Array.from(fileList).filter((f) => /\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i.test(f.name));
-  if (!files.length) return;
+  if (!files.length) {
+    notify('None of those are songs BEAT LAB can play');
+    return;
+  }
   await runIngest(
     files.map((f) => ({ file: () => Promise.resolve(f), base: { source: 'import' as const } })),
     files.length,
@@ -276,6 +338,8 @@ export async function removeTrack(track: Track): Promise<void> {
   await deleteTrack(track.id);
   if (track.source === 'import') await deleteImport(track);
   tracks.value = tracks.value.filter((t) => t.id !== track.id);
+  const at = queue.value.order.indexOf(track.id);
+  if (at >= 0 && at !== queue.value.index) queueRemove(at);
   if (track.source === 'import') void refreshStorage();
 }
 
@@ -287,6 +351,8 @@ export interface PlayMeta {
   artist: string;
   album: string;
   year?: number;
+  /** The song's stored cover, read only when the file's own tags don't give one. */
+  art?: () => Promise<Blob | undefined>;
 }
 
 /** A planned beat-matched hand-off: the plan plus both tracks' beat grids for runtime phase-locking. */
@@ -319,6 +385,8 @@ export interface Transport {
 
 export const queue = signal<QueueState>(emptyQueue());
 export const nowPlayingId = signal<string | null>(null);
+/** The mood-and-energy order the queue is in, until something else changes it. */
+export const queueArc = signal<EnergyArc | null>(null);
 export const crossfadeSec = signal(4);
 /** Auto-mix: beat-match hand-offs between analysed, tempo-compatible tracks (Phase 4.1). */
 export const autoMix = signal(true);
@@ -339,7 +407,16 @@ function trackById(id: string): Track | undefined {
 }
 
 function metaOf(track: Track | undefined): PlayMeta | undefined {
-  return track && { title: track.title, artist: track.artist, album: track.album, year: track.year };
+  if (!track) return undefined;
+  const { title, artist, album, year, coverId } = track;
+  const art = coverId
+    ? () =>
+        getCover(coverId).then(
+          (c) => c?.full,
+          () => undefined,
+        )
+    : undefined;
+  return { title, artist, album, year, art };
 }
 
 /** Best-known loudness trim: a measurement first, then a ReplayGain tag, else 0 dB. */
@@ -478,6 +555,7 @@ async function advance(cross: number, transition?: TransitionLink): Promise<void
 export async function playTrack(track: Track, contextIds?: string[]): Promise<void> {
   const ids = contextIds && contextIds.length ? contextIds : [track.id];
   queue.value = playNow(queue.value, ids, track.id, Math.random);
+  queueArc.value = null;
   // An explicit pick jumps to Now Playing; later auto-advances/skips leave the current screen alone.
   await playCurrent(0, true);
 }
@@ -487,7 +565,53 @@ export async function shufflePlay(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const start = ids[Math.floor(Math.random() * ids.length)];
   queue.value = playNow({ ...queue.value, shuffle: true }, ids, start, Math.random);
+  queueArc.value = null;
   await playCurrent(0, true);
+}
+
+/** Jump to a song in the queue, leaving the order alone. */
+export async function playQueued(at: number): Promise<void> {
+  const q = queue.value;
+  const id = q.order[at];
+  if (!id) return;
+  queue.value = { ...q, index: at, history: [...q.history, id] };
+  await playCurrent(0, true);
+}
+
+export function queueAdd(track: Track): void {
+  const next = enqueue(queue.value, track.id);
+  if (next === queue.value) {
+    notify(`${track.title} is already in the queue`);
+    return;
+  }
+  queue.value = next;
+  queueArc.value = null;
+  persistSoon();
+  notify(`Added to the queue: ${track.title}`);
+}
+
+export function queueMove(from: number, to: number): void {
+  const next = queueMoveItem(queue.value, from, to);
+  if (next === queue.value) return;
+  queue.value = next;
+  queueArc.value = null;
+  persistSoon();
+}
+
+/** Take a song out of the queue. The current one stays: skip it instead. */
+export function queueRemove(at: number): void {
+  if (at === queue.value.index) return;
+  queue.value = removeAt(queue.value, at);
+  persistSoon();
+}
+
+/** Clear everything but the song that is on. */
+export function queueClear(): void {
+  const on = host.value.play !== 'off';
+  queue.value = clearAround(on ? queue.value : { ...queue.value, index: -1 });
+  if (!on) nowPlayingId.value = null;
+  queueArc.value = null;
+  persistSoon();
 }
 
 export function nextTrack(): void {
@@ -519,6 +643,7 @@ export function onQueueEnded(): boolean {
 /** A direct file open took over: drop the queue. */
 export function onExternalPlay(): void {
   queue.value = emptyQueue();
+  queueArc.value = null;
   nowPlayingId.value = null;
   stopWatcher();
   persistSoon();
@@ -526,6 +651,7 @@ export function onExternalPlay(): void {
 
 export function toggleShuffle(): void {
   queue.value = setShuffle(queue.value, !queue.value.shuffle, Math.random);
+  queueArc.value = null;
   persistSoon();
 }
 
@@ -541,12 +667,8 @@ export function setCrossfade(sec: number): void {
   persistSoon();
 }
 
-function meanEnergy(e: Uint8Array): number {
-  if (!e.length) return 0.5;
-  let s = 0;
-  for (let i = 0; i < e.length; i++) s += e[i];
-  return s / e.length / 255;
-}
+/** The arrangement search grows with the square of the queue, so it only takes on this many songs at once. */
+export const ARC_LIMIT = 120;
 
 /**
  * Reorder the upcoming queue along an energy arc (docs/ROADMAP.md §4.2). Analysed tracks are ordered
@@ -554,7 +676,8 @@ function meanEnergy(e: Uint8Array): number {
  */
 export async function reorderByArc(arc: EnergyArc): Promise<void> {
   const q = queue.value;
-  const upcoming = q.order.slice(q.index + 1);
+  const ahead = q.order.slice(q.index + 1);
+  const upcoming = ahead.slice(0, ARC_LIMIT);
   if (upcoming.length < 2) return;
   const items: OrderItem[] = [];
   const unanalysed: string[] = [];
@@ -565,7 +688,7 @@ export async function reorderByArc(arc: EnergyArc): Promise<void> {
         id,
         bpm: a.bpm || 120,
         camelot: a.key?.camelot,
-        energy: meanEnergy(a.energy),
+        energy: trackById(id)?.energy ?? 0.5,
         mood: a.mood ? { arousal: a.mood.arousal, valence: a.mood.valence } : undefined,
         artist: trackById(id)?.artist ?? '',
       });
@@ -573,9 +696,12 @@ export async function reorderByArc(arc: EnergyArc): Promise<void> {
       unanalysed.push(id);
     }
   }
-  if (items.length < 2) return;
+  // The queue may have moved on while the analyses were read.
+  if (items.length < 2 || queue.value !== q) return;
   const ordered = orderByArc(items, arc);
-  queue.value = { ...q, order: [...q.order.slice(0, q.index + 1), ...ordered, ...unanalysed] };
+  const rest = ahead.slice(ARC_LIMIT);
+  queue.value = { ...q, order: [...q.order.slice(0, q.index + 1), ...ordered, ...unanalysed, ...rest] };
+  queueArc.value = arc;
   persistSoon();
   void computePending();
 }
@@ -599,9 +725,11 @@ export function subscribePlayback(cb: () => void): () => void {
 
 async function restorePlayState(): Promise<void> {
   const s = await getPlayState();
-  if (!s || !s.order.length) return;
-  crossfadeSec.value = s.crossfadeSec || 4;
+  if (!s) return;
+  crossfadeSec.value = s.crossfadeSec ?? 4;
   autoMix.value = s.autoMix ?? true;
+  // Something may have started playing while the saved queue was being read; it wins.
+  if (!s.order.length || queue.value.order.length) return;
   queue.value = { order: s.order, index: s.index, history: s.history, shuffle: s.shuffle, repeat: s.repeat };
   const id = queueCurrentId(queue.value);
   nowPlayingId.value = id;
@@ -635,12 +763,9 @@ const analysisRunner = new AnalysisRunner({
     void putAnalysis(analysis);
     if (nowPlayingId.value === track.id) nowPlayingAnalysis.value = analysis;
     const cur = tracks.value.find((t) => t.id === track.id) ?? track;
-    if (!cur.loudness) {
-      const updated: Track = { ...cur, loudness };
-      void putTrack(updated);
-      tracks.value = tracks.value.map((t) => (t.id === cur.id ? updated : t));
-      if (nowPlayingId.value === cur.id) transport?.setGain(measuredGainDb(loudness));
-    }
+    const first = !cur.loudness;
+    patchTracks(new Map([[cur.id, { ...traitPatch(cur, analysis, loudness.lufs), ...(first ? { loudness } : {}) }]]));
+    if (first && nowPlayingId.value === cur.id) transport?.setGain(measuredGainDb(loudness));
   },
 });
 

@@ -20,9 +20,9 @@ interface Score {
   hitRate: number;
   latencyMs: number;
   extraBeats: number;
-  /** Burst pulse right after a kick vs 180–300 ms later. */
+  /** Burst pulse right after a kick vs 180-300 ms later. */
   pulseOnOff: number;
-  /** String amplitude right after a kick vs 180–300 ms later. */
+  /** String amplitude right after a kick vs 180-300 ms later. */
   stringOnOff: number;
   /** Dancers' clock error vs the true beat, second half of the track. */
   clockMs: number;

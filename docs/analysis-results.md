@@ -16,21 +16,21 @@ set. Without numbers this is just a demo; with them it's defensible. See `docs/R
    (Optionally type the track's true BPM.)
 4. **Export JSON** to save the annotation next to your notes. **Score** runs the real analyser on the same
    file and prints BPM, drop recall/precision + false drops, section recall, and the analysis time.
-5. Repeat for 20–30 tracks across genres. **Commit only annotations of CC-licensed tracks**, with their
+5. Repeat for 20-30 tracks across genres. **Commit only annotations of CC-licensed tracks**, with their
    sources; keep annotations of copyrighted songs on your machine.
 
 The scoring maths is pure and unit-tested in `src/analysis/metrics.ts` (`matchEvents`, `scoreTempo`,
-`beatTolerance`) — the Scene Lab just wires it to the UI.
+`beatTolerance`); the Scene Lab just wires it to the UI.
 
 ## Metrics
 
-- **Tempo accuracy** — within 4% of the true tempo; half/double counted separately as an "octave error",
+- **Tempo accuracy**: within 4% of the true tempo; half/double counted separately as an "octave error",
   not a miss.
-- **Drop hit rate** — a detected drop within **±1 beat** of an annotated one counts as a hit. Report recall,
+- **Drop hit rate**: a detected drop within **±1 beat** of an annotated one counts as a hit. Report recall,
   precision and **false drops per track**.
-- **Section boundaries** — a detected boundary within **±1 bar** of an annotated one. Report recall.
-- **Analysis time** — wall-clock for `analyseSignal` on the decoded track, on desktop and on a mid-range phone.
-- **Beat F-measure** (±70 ms) — needs tapped beats, which the D/S tool doesn't capture; the synthetic click
+- **Section boundaries**: a detected boundary within **±1 bar** of an annotated one. Report recall.
+- **Analysis time**: wall-clock for `analyseSignal` on the decoded track, on desktop and on a mid-range phone.
+- **Beat F-measure** (±70 ms): needs tapped beats, which the D/S tool doesn't capture; the synthetic click
   tests stand in for now. Add a beat-tap mode here if a real-track F-measure is needed.
 
 ## Target (ROADMAP "Done when")

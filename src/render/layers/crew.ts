@@ -225,7 +225,7 @@ export class Crew {
       p.lL = [-0.12, 0.1];
       p.lR = [0.12, -0.1];
     }
-    // Baseline groove so the crew is always moving, not just in the instant after a beat — the main
+    // Baseline groove so the crew is always moving, not just in the instant after a beat. This is the main
     // fix for figures that looked frozen between sparse beats or before the mood is read. Off in calm
     // mode, which must stay low-motion; dialled back for styles that already move a lot.
     if (style !== 'calm') {

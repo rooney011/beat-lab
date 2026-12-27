@@ -36,7 +36,7 @@ export function star4(c: CanvasRenderingContext2D | Path2D, x: number, y: number
 export const approach = (cur: number, target: number, dt: number, seconds: number): number =>
   cur + (target - cur) * (1 - Math.exp(-dt / Math.max(1e-3, seconds)));
 
-/** Fisher–Yates shuffle with a seeded stream (same order in every browser). */
+/** Fisher-Yates shuffle with a seeded stream (same order in every browser). */
 export function shuffle<T>(list: readonly T[], rand: () => number): T[] {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {

@@ -1,6 +1,6 @@
 import type { Track } from './types';
 
-// Unicode combining diacritical marks (U+0300–U+036F), left after NFD decomposition.
+// Unicode combining diacritical marks (U+0300-U+036F), left after NFD decomposition.
 const COMBINING = new RegExp('[\\u0300-\\u036f]', 'g');
 
 /** Lowercase and strip diacritics so "Beyoncé" and "beyonce" match. */

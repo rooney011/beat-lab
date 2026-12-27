@@ -1,6 +1,6 @@
 /**
  * Song structure: a per-beat energy curve, section boundaries, heuristic labels, and drops. Section
- * boundaries come from two cues snapped to bar lines — timbral/harmonic self-similarity novelty
+ * boundaries come from two cues snapped to bar lines: timbral/harmonic self-similarity novelty
  * (Foote) and sharp energy steps (EDM drops often keep the timbre but jump in level, which the
  * L2-normalised novelty misses). Drops are detected directly from the energy curve: a bar line where
  * energy jumps sharply into a sustained loud region. All deterministic.
@@ -39,7 +39,7 @@ function perBeat(series: Float32Array, beats: Float32Array, fps: number): Float3
   return out;
 }
 
-/** Per-beat energy, scaled 0..1 within the track (robust 5th–95th percentile) then to 0..255. */
+/** Per-beat energy, scaled 0..1 within the track (robust 5th-95th percentile) then to 0..255. */
 export function energyCurve(spec: Spectrogram, beats: Float32Array): Uint8Array {
   const raw = perBeat(frameEnergy(spec), beats, spec.fps);
   if (!raw.length) return new Uint8Array(0);
@@ -172,7 +172,7 @@ function boundaries(nov: Float32Array, energy: Uint8Array, firstDownbeat: number
   return [0, ...beats, n - 1];
 }
 
-/** Bar lines where energy jumps sharply into a sustained loud region — the drops. */
+/** Bar lines where energy jumps sharply into a sustained loud region: the drops. */
 function detectDrops(energy: Uint8Array, beats: Float32Array, firstDownbeat: number): AnalysisDrop[] {
   const n = energy.length;
   const bars: { beat: number; jump: number }[] = [];

@@ -1,7 +1,7 @@
 /**
  * STFT and the two mid-level features the analysis leans on: a 12-bin chromagram (for key and
  * harmonic self-similarity) and MFCCs (for timbral self-similarity / section boundaries). All pure
- * and deterministic — computed once per track in the worker and shared by the rhythm, structure and
+ * and deterministic, computed once per track in the worker and shared by the rhythm, structure and
  * key stages.
  */
 import { hann, magnitude } from './fft';
@@ -38,7 +38,7 @@ export function computeSpectrogram(signal: Float32Array, sr: number, frameSize =
 
 /**
  * Per-frame 12-bin chroma (pitch-class energy), folding all octaves of each note together. Bins
- * outside ~55–5000 Hz are ignored (sub-bass rumble and high noise don't carry the key).
+ * outside ~55-5000 Hz are ignored (sub-bass rumble and high noise don't carry the key).
  */
 export function chromagram(spec: Spectrogram): Float32Array[] {
   const { mag, frameSize, sr } = spec;

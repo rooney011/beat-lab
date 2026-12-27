@@ -1,4 +1,4 @@
-# On-device mood model — attribution and licences
+# On-device mood model: attribution and licences
 
 BEAT LAB reads a song's mood with pre-trained models from the **Essentia** project,
 run entirely on your device. Nothing here is fetched from a third party at runtime.

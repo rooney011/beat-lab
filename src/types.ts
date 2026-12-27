@@ -88,7 +88,7 @@ export interface ClipUi {
   progress: number;
   /** Object URL of the finished clip, for the preview <video>. */
   url: string | null;
-  /** WebM result — warn that it may not post to some social apps. */
+  /** WebM result: warn that it may not post to some social apps. */
   webm: boolean;
   aspect: '9:16' | '1:1';
   /** Seconds asked for while recording, then seconds actually captured. */

@@ -27,7 +27,7 @@ const LIVE_EVERY_MS = 3000;
  * Owns the inference worker and the audio it is fed. The rule-based `MoodReader` stays the instant
  * fallback; this adds a real pre-trained read on top. Everything is best-effort: if the worker or a
  * model fails to load, or the worker never signals ready, it goes quiet and the app keeps the quick
- * read. Loaded lazily — the worker is only created once a source actually starts.
+ * read. Loaded lazily: the worker is only created once a source actually starts.
  */
 export class AiMood {
   private worker: Worker | null = null;

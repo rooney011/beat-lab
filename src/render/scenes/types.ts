@@ -28,9 +28,9 @@ export interface SongLook {
   key: string;
   /** 32-bit seed derived from the key. Scenes derive their own layout from it. */
   seed: number;
-  /** 0..1 — the mood's arousal (AI model when available, else the rule-based read). Eased. */
+  /** 0..1: the mood's arousal (AI model when available, else the rule-based read). Eased. */
   energy: number;
-  /** 0..1 — the mood's valence (bright/happy vs dark/sad). Eased. */
+  /** 0..1: the mood's valence (bright/happy vs dark/sad). Eased. */
   brightness: number;
   /** Tempo, or 0 when unknown. */
   bpm: number;

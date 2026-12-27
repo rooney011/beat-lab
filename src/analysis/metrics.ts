@@ -63,7 +63,7 @@ export interface TempoScore {
   trueBpm: number;
   /** Within 4% of the true tempo. */
   within4pct: boolean;
-  /** Off by a factor of 2 or 3 (half/double/third) but otherwise within 4% — reported separately. */
+  /** Off by a factor of 2 or 3 (half/double/third) but otherwise within 4%; reported separately. */
   octaveError: boolean;
 }
 

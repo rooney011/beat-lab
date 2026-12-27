@@ -26,7 +26,7 @@ const BAND_EDGES = [20, 60, 250, 500, 2000, 4000, 6000, 10000, 16000];
 /**
  * Turns two AnalyserNodes into per-frame features.
  *
- * Beats: positive spectral flux over 20–280 Hz above an adaptive threshold (mean × 1.5 + 0.01),
+ * Beats: positive spectral flux over 20-280 Hz above an adaptive threshold (mean × 1.5 + 0.01),
  * gated by the kick band's share of total power (> −28 dB) and a 2-frame rise of ≥ 1.5 dB.
  * A 230 ms refractory window applies, except that a clearly stronger onset replaces a weaker one.
  */
@@ -48,7 +48,7 @@ export class FeatureExtractor {
   readonly bars = new Float32Array(NUM_BARS);
   readonly peaks = new Float32Array(NUM_BARS);
   readonly wave = new Float32Array(WAVE_POINTS);
-  /** First string mode (half sine) — also the envelope the renderer jitters along. */
+  /** First string mode (half sine); also the envelope the renderer jitters along. */
   readonly sinT: Float32Array[] = [];
 
   private an: AnalyserPair | null = null;
@@ -185,7 +185,7 @@ export class FeatureExtractor {
     fh /= iH1 - iH0 + 1;
     fm /= iM1 - iM0 + 1;
 
-    // Kick-band (30–150 Hz) power from the unsmoothed float spectrum.
+    // Kick-band (30-150 Hz) power from the unsmoothed float spectrum.
     const ff = this.ff;
     const hzF = this.sampleRate / an.floats.fftSize;
     an.floats.getFloatFrequencyData(ff);
@@ -264,7 +264,7 @@ export class FeatureExtractor {
     this.pulse += (target - this.pulse) * (1 - Math.exp(-dt / (target > this.pulse ? 0.01 : 0.12)));
     if (f.beat) this.pulse = Math.max(this.pulse, f.strong ? 1 : 0.85);
 
-    // Intensity: long-window loudness, rescaled against this song's own 10th–95th percentile.
+    // Intensity: long-window loudness, rescaled against this song's own 10th-95th percentile.
     const rmsN = Math.max(0, Math.min(1, (db + 42) / 36));
     const e =
       0.6 * rmsN + 0.25 * Math.min(1, (rb[3] + rb[4]) * 1.6) + 0.15 * Math.min(1, (rb[5] + rb[6] + rb[7]) * 2.2);
@@ -298,7 +298,7 @@ export class FeatureExtractor {
     return { f: this.f, bars: this.bars, peaks: this.peaks, wave: this.wave };
   }
 
-  /** 48 log-spaced bars (40 Hz – 14 kHz), fast rise, linear fall, with falling peak caps. */
+  /** 48 log-spaced bars (40 Hz to 14 kHz), fast rise, linear fall, with falling peak caps. */
   private updateBars(fb: Uint8Array | null, hz: number, N: number, dt: number, t: number, input: FrameInput): void {
     const nb = NUM_BARS;
     const lo = 40;

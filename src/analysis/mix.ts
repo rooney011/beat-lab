@@ -1,7 +1,7 @@
 /**
  * Planning a beat-matched transition from track A into track B (docs/ROADMAP.md §4.1). Pure and
  * deterministic: picks the mix-out phrase in A, the mix-in downbeat in B, a blend length in bars, and
- * the playback rate that makes B's tempo match A's — or returns null when the two don't match (the
+ * the playback rate that makes B's tempo match A's, or returns null when the two don't match (the
  * caller then falls back to a plain crossfade). The deck engine (src/audio/decks.ts) executes a plan.
  */
 import type { TrackAnalysis } from '../library/types';
@@ -30,7 +30,7 @@ const TEMPO_TOLERANCE = 0.06;
 
 /**
  * The rate to play B at so it beats with A, choosing the nearest octave (half/double) so the rate
- * stays near 1 — e.g. a 70 BPM track under a 140 BPM track plays at rate 1.0 (double-time aligned),
+ * stays near 1: e.g. a 70 BPM track under a 140 BPM track plays at rate 1.0 (double-time aligned),
  * not stretched 2×. Returns null when even the best octave is more than 6% off.
  */
 export function tempoMatchRate(bpmA: number, bpmB: number): number | null {

@@ -47,7 +47,7 @@ export interface TempoEstimate {
 const MULTIPLE_WEIGHTS = [0, 1, 0.6, 0.15, 0.35, 0.05, 0.1, 0.03, 0.2];
 
 /**
- * Tempo from onset times: score every BPM in 70–180 by how well all pairwise inter-onset intervals
+ * Tempo from onset times: score every BPM in 70-180 by how well all pairwise inter-onset intervals
  * (up to 4 s) land on integer multiples of its period, times a log-gaussian prior around `center`.
  */
 export function estimateTempo(ts: readonly number[], center = 120): TempoEstimate {
@@ -89,7 +89,7 @@ export function classifyMood(arousal: number, valence: number): MoodId {
 
 /**
  * Reads a song's mood without a model: arousal from onset rate, tempo (× confidence) and punch;
- * valence from spectral tilt (2–8 kHz vs 60–250 Hz). Decided at 8 s and refined at 30 s.
+ * valence from spectral tilt (2-8 kHz vs 60-250 Hz). Decided at 8 s and refined at 30 s.
  */
 export class MoodReader {
   profile: SongProfile | null = null;

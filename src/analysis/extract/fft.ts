@@ -19,7 +19,7 @@ export function hann(n: number): Float32Array {
 }
 
 /**
- * In-place iterative radix-2 Cooley–Tukey FFT. `re` and `im` must have the same power-of-two length;
+ * In-place iterative radix-2 Cooley-Tukey FFT. `re` and `im` must have the same power-of-two length;
  * on return they hold the transform. Forward transform (negative exponent).
  */
 export function fft(re: Float32Array, im: Float32Array): void {

@@ -122,10 +122,10 @@ export function SongTable({ list, album, query, removing }: TableProps): JSX.Ele
                 <MoodChip track={t} />
               </span>
               <span role="cell" class="c-bpm mono">
-                {t.bpm || '–'}
+                {t.bpm || '-'}
               </span>
               <span role="cell" class="c-key mono">
-                {t.key ?? '–'}
+                {t.key ?? '-'}
               </span>
               <span role="cell" class="c-energy">
                 <EnergyBars energy={t.energy} />

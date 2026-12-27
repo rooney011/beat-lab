@@ -151,7 +151,7 @@ export class App {
   readonly cover = new CoverArt();
   readonly lyrics = new LyricsCaption();
   readonly stats = { beats: 0, strong: 0, snares: 0, intensity: 0 };
-  /** Plays the stage from the track's analysis — builds tension, cuts to Static Bloom on the drop. */
+  /** Plays the stage from the track's analysis: builds tension, cuts to Static Bloom on the drop. */
   readonly script = new ScriptDirector();
   /** The playing track's analysis (pushed by the library controller); null for live/unanalysed. */
   private analysis: TrackAnalysis | null = null;
@@ -886,7 +886,7 @@ export class App {
         this.setLyrics(lines, 'LRCLIB');
         void this.fitLyrics(lines, true, ac.signal);
         if (this.watching)
-          this.toast('Synced lyrics: ' + (hit.artistName ? hit.artistName + ' — ' : '') + (hit.trackName || q.title));
+          this.toast('Synced lyrics: ' + (hit.trackName || q.title) + (hit.artistName ? ' by ' + hit.artistName : ''));
       } else {
         this.set({ lyricSrc: '' });
         if (this.watching) this.toast('No synced lyrics found. Drop the song with its .lrc file.', 'warn');

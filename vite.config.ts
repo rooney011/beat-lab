@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import vercel from './vercel.json';
 
 // Compile each vercel.json header rule's `source` into a matcher, so `vite preview` serves exactly
-// the per-path headers production does — including the page vs. /workers/ CSP split the end-to-end
+// the per-path headers production does, including the page vs. /workers/ CSP split the end-to-end
 // tests rely on.
 const rules = vercel.headers.map((h) => ({
   test: new RegExp('^' + h.source + '$'),
@@ -34,7 +34,7 @@ export default defineConfig({
     // Installable + offline. The service worker precaches the app shell and caches the self-hosted
     // Essentia model files on first use. It is registered by hand in main.ts (injectRegister: null)
     // so the page CSP stays free of inline scripts. The /workers/ Essentia worker is left out of the
-    // precache so it is always fetched from the server — keeping its scoped 'unsafe-eval' CSP header,
+    // precache so it is always fetched from the server, keeping its scoped 'unsafe-eval' CSP header,
     // never served from the SW cache under the strict page policy.
     VitePWA({
       registerType: 'prompt',
@@ -65,7 +65,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
           {
-            // The self-hosted Essentia model files: large, static, best-effort — cache on first use.
+            // The self-hosted Essentia model files: large, static, best-effort. Cache on first use.
             urlPattern: ({ url }) => url.pathname.startsWith('/models/'),
             handler: 'CacheFirst',
             options: { cacheName: 'beat-lab-models', expiration: { maxEntries: 32 } },
@@ -75,7 +75,7 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
-  // Preact JSX for the library/player screens compiles to `preact/jsx-runtime` h() calls — no
+  // Preact JSX for the library/player screens compiles to `preact/jsx-runtime` h() calls with no
   // `eval`, so it stays within the page CSP's `script-src 'self'`. Vite's esbuild transform reads
   // the `jsx`/`jsxImportSource` settings from tsconfig.json; only .tsx/.jsx files are affected.
   build: {

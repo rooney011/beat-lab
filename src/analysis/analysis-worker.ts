@@ -1,5 +1,5 @@
 /**
- * Background track analysis, off the main thread. Pure DSP — no eval, no WASM — so, unlike the
+ * Background track analysis, off the main thread. Pure DSP (no eval, no WASM) so, unlike the
  * Essentia mood worker (src/ai/mood-worker.js, scoped /workers/ CSP), it runs under the strict page
  * policy. It decodes nothing itself: the runner hands it the decoded mono signal and it returns the
  * beat grid, downbeats, energy curve, sections, drops, key and loudness. See docs/ROADMAP.md §2.2.

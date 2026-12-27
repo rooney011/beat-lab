@@ -5,8 +5,8 @@ const fixture = (p: string): string => fileURLToPath(new URL(`../fixtures/${p}`,
 
 /**
  * Milestone 2.4: once a library track is analysed in the background, the Now Playing seek bar turns
- * into the energy curve (the `has-viz` state). This also exercises the whole Phase 2 pipeline —
- * import → background analysis worker → stored TrackAnalysis → nowPlayingAnalysis — end to end.
+ * into the energy curve (the `has-viz` state). This also exercises the whole Phase 2 pipeline
+ * end to end: import → background analysis worker → stored TrackAnalysis → nowPlayingAnalysis.
  */
 test('the seek bar becomes the energy curve once the track is analysed', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'covered on desktop');

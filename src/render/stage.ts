@@ -229,7 +229,7 @@ export class Stage {
   }
 
   /**
-   * The scripted drop landing (docs/ROADMAP.md §2.3): a hard impact on Static Bloom — plate + camera
+   * The scripted drop landing (docs/ROADMAP.md §2.3): a hard impact on Static Bloom, with a plate + camera
    * kick and a spark burst, with a budgeted white flash. Calm mode cuts without the flash. The hard
    * dimension jump itself is the caller's (App → DimensionDirector.reset), so there's no wipe.
    */

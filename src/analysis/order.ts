@@ -15,7 +15,7 @@ export interface OrderItem {
   camelot?: string;
   /** Mean track energy, 0..1. */
   energy: number;
-  /** Mood arousal/valence 0..1 when analysed (optional — the offline mood read was deferred). */
+  /** Mood arousal/valence 0..1 when analysed (optional; the offline mood read was deferred). */
   mood?: { arousal: number; valence: number };
   artist: string;
 }

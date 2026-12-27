@@ -8,7 +8,7 @@ import type { Spectrogram } from './spectral';
 
 export interface Tempo {
   bpm: number;
-  /** 0..1 — how clearly one period dominates the autocorrelation. */
+  /** 0..1: how clearly one period dominates the autocorrelation. */
   confidence: number;
 }
 
@@ -134,7 +134,7 @@ export function trackBeats(onset: Float32Array, fps: number, bpm: number, tightn
   return beats;
 }
 
-/** How well the placed beats line up with onset peaks, 0..1 — folded into the stored confidence. */
+/** How well the placed beats line up with onset peaks, 0..1; folded into the stored confidence. */
 export function beatStrength(onset: Float32Array, beats: Float32Array, fps: number): number {
   if (!beats.length) return 0;
   let atBeat = 0;
@@ -155,7 +155,7 @@ export function beatStrength(onset: Float32Array, beats: Float32Array, fps: numb
 }
 
 /**
- * First-downbeat phase (0..3) for assumed 4/4: the phase whose beats carry the most bass energy —
+ * First-downbeat phase (0..3) for assumed 4/4: the phase whose beats carry the most bass energy, as
  * kicks land on bar starts. Returns the index into `beats` of the first downbeat.
  */
 export function detectDownbeat(spec: Spectrogram, beats: Float32Array): number {

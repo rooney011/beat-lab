@@ -3,7 +3,7 @@
  * renders into an offscreen clip canvas, composed for portrait; the mix bus feeds a
  * MediaStreamAudioDestinationNode; the two tracks are muxed by MediaRecorder. The App drives the clip
  * render from its own frame loop (one `renderFrame` per frame) so the heavy per-frame analysis is
- * shared. Recording always uses the strict flash budget — clips get posted where anyone can watch.
+ * shared. Recording always uses the strict flash budget: clips get posted where anyone can watch.
  */
 import { Stage, type StageFrame } from '../render/stage';
 import { clipBitrate, clipFileName, isWebm, pickMimeType } from './format';
@@ -231,7 +231,7 @@ export class ClipStudio {
         await nav.share({ files: [file], title: this.opts.title });
         return;
       } catch {
-        /* cancelled or unsupported — fall through to download */
+        /* cancelled or unsupported: fall through to download */
       }
     }
     this.save();

@@ -44,7 +44,7 @@ function localPeriodMs(grid: Float32Array, t: number): number {
 
 /**
  * Phase error in ms between B's nearest beat and A's nearest beat around `probeSec`, wrapped to
- * ±half a beat. Positive means B is late (its beat falls after A's) — speed B up to correct.
+ * ±half a beat. Positive means B is late (its beat falls after A's): speed B up to correct.
  */
 export function phaseErrorMs(aGrid: Float32Array, bGrid: Float32Array, probeSec: number): number {
   const na = nearest(aGrid, probeSec);

@@ -84,7 +84,7 @@ function Shape({ list, index }: { list: Track[]; index: number }): JSX.Element {
       <div class="lib-shape__bars" role="img" aria-label={label}>
         {part.map((t, i) => (
           <span key={t.id} class={`lib-shape__bar${from + i === index ? ' is-now' : ''}`}>
-            {labels && <span class="mono">{t.bpm || '–'}</span>}
+            {labels && <span class="mono">{t.bpm || '-'}</span>}
             <i
               data-mood={t.mood}
               class={levels[i] === null ? 'is-unknown' : ''}
@@ -208,7 +208,7 @@ function QueueList({ list, index }: { list: Track[]; index: number }): JSX.Eleme
               </span>
             </span>
             <MoodChip track={t} />
-            <span class="c-bpm mono">{t.bpm ? `${t.bpm} BPM` : '–'}</span>
+            <span class="c-bpm mono">{t.bpm ? `${t.bpm} BPM` : '-'}</span>
             <span class="c-time mono">{clock(t.duration)}</span>
             {i === index ? (
               <span class="lib-act" />

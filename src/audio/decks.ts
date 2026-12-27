@@ -1,7 +1,7 @@
 /**
  * Two-deck playback. The current track plays on one deck, the next loads on the other, and an
  * equal-power crossfade swaps between them. Each deck is `<audio>` → trim gain (loudness levelling)
- * → fade gain → the shared analysis input, so the visualizer sees exactly what is heard — crossfades
+ * → fade gain → the shared analysis input, so the visualizer sees exactly what is heard, crossfades
  * included. Single-track playback (file open, or a library track with no crossfade) just uses the
  * active deck, mirroring the old FileSource behaviour.
  *

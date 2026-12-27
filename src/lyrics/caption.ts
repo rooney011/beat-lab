@@ -4,7 +4,7 @@ import { FONT_DISPLAY, FONT_UI } from '../render/fonts';
 import type { Layout, LyricStyle } from '../types';
 import { slam } from '../util/math';
 import type { LyricLine } from './lrc';
-import { wordTimes } from './lrc';
+import { songPace, wordTimes } from './lrc';
 
 interface LaidWord {
   w: string;
@@ -35,7 +35,7 @@ interface Box {
 }
 
 interface CaptionLine extends LyricLine {
-  wt?: number[] | null;
+  wt?: number[];
   lay?: Layout2 | null;
   strips?: Layout2 | null;
   box?: Box | null;
@@ -53,7 +53,6 @@ export interface CaptionFrame {
   layout: Layout;
   calm: boolean;
   style: LyricStyle;
-  bpm: number;
   /** Plate-kick amount 0..1, shakes the caption. */
   kick: number;
   /** Top of the player bar in pixels; captions stay above it. */
@@ -63,8 +62,9 @@ export interface CaptionFrame {
 }
 
 /**
- * Lyrics as comic caption boxes. Each line pops in as a box; words light up on their own times
- * (or on an eighth-note grid), with an entrance per mood: stamp, shake, float or typewriter.
+ * Lyrics as comic caption boxes. Each line pops in as a box; words light up as they are sung (or at the
+ * pace the sheet suggests, until the voice has been read), with an entrance per mood: stamp, shake, float
+ * or typewriter.
  */
 export class LyricsCaption {
   private lines: CaptionLine[] | null = null;
@@ -72,11 +72,22 @@ export class LyricsCaption {
   private prev: { box: Box; line: CaptionLine; t0: number } | null = null;
   private side = 1;
   private start = 0;
+  private pace = 0.25;
+  /** The words follow the singer in the song, not just the sheet's pace. */
+  fitted = false;
 
   set(lines: LyricLine[] | null): void {
     this.lines = lines && lines.length ? (lines as CaptionLine[]) : null;
     this.idx = -1;
     this.prev = null;
+    this.fitted = false;
+    if (this.lines) this.pace = songPace(this.lines);
+  }
+
+  /** Swap in the same lines with better times, without popping the current one in again. */
+  refit(lines: LyricLine[]): void {
+    this.lines = lines;
+    this.fitted = true;
   }
 
   get active(): boolean {
@@ -87,13 +98,8 @@ export class LyricsCaption {
     return this.lines ? this.lines.filter((l) => l.text).length : 0;
   }
 
-  /** Word timing depends on tempo; call when the BPM estimate changes. */
-  retime(): void {
-    if (this.lines) for (const l of this.lines) l.wt = null;
-  }
-
-  private times(line: CaptionLine, bpm: number): number[] {
-    if (!line.wt) line.wt = wordTimes(line, bpm);
+  private times(line: CaptionLine): number[] {
+    line.wt ??= wordTimes(line, this.pace);
     return line.wt;
   }
 
@@ -215,7 +221,7 @@ export class LyricsCaption {
       fs = Math.round(fs * 0.86);
       lay = this.stripLayout(c, line, fs, maxW);
     }
-    const wt = this.times(line, fr.bpm);
+    const wt = this.times(line);
     const sung = wt.filter((x) => x <= lt).length;
     const age = t - this.start;
     const pad = fs * 0.4;
@@ -262,7 +268,7 @@ export class LyricsCaption {
     const lay = line.lay;
     if (!lay) return;
     const { c, k, D, calm, style } = fr;
-    const wt = this.times(line, fr.bpm);
+    const wt = this.times(line);
     const jx = calm ? 0 : fr.kick * 2 * k * (style === 'shake' ? 2 : 1);
     c.save();
     c.globalAlpha = alpha;
@@ -317,7 +323,8 @@ export class LyricsCaption {
           }
         }
       }
-      if (i === lastOn && !done && age < 600) {
+      // Held words keep their colour until the next one starts.
+      if (i === lastOn && !done && age < 1800) {
         c.fillStyle = D.accent;
         c.fillRect(x - 3 * k, y - b.fs * 0.58, it.wd + 6 * k, b.fs * 1.16);
       }

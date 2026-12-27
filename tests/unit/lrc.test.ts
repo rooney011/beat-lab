@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLRC, wordTimes } from '../../src/lyrics/lrc';
+import { parseLRC, songPace, syllables, wordTimes } from '../../src/lyrics/lrc';
 
 describe('parseLRC', () => {
   it('reads timed lines, sorts them and gives each an end time', () => {
@@ -39,18 +39,45 @@ describe('parseLRC', () => {
   });
 });
 
+describe('syllables', () => {
+  it('counts what is sung, not letters', () => {
+    expect(['the', 'paper', 'lantern', 'turned', 'engines', 'table', 'hmm!'].map(syllables)).toEqual([
+      1, 2, 2, 1, 2, 2, 1,
+    ]);
+  });
+
+  it('reads other scripts', () => {
+    expect(syllables('молоко')).toBe(3);
+    expect(syllables('नमस्ते')).toBe(3);
+    expect(syllables('さくら')).toBe(3);
+  });
+});
+
 describe('wordTimes', () => {
   it('keeps known word times and interpolates the gaps', () => {
     const [l] = parseLRC('[00:00.00]<00:00.00>a b <00:01.00>c');
-    expect(wordTimes(l, 120)).toEqual([0, 0.5, 1]);
+    expect(wordTimes(l, 0.25)).toEqual([0, 0.5, 1]);
   });
 
-  it('spreads untimed words on an eighth-note grid', () => {
-    const [l] = parseLRC('[00:00.00]one two three four\n[00:04.00]next');
-    const t = wordTimes(l, 120);
-    const grid = 0.25;
-    for (const x of t) expect(Math.abs(x / grid - Math.round(x / grid))).toBeLessThan(1e-9);
+  it('gives longer words more time', () => {
+    const [l] = parseLRC('[00:02.00]paper ink lantern\n[00:06.00]next');
+    expect(wordTimes(l, 0.3)).toEqual([2, 2.6, 2.9]);
+  });
+
+  it('speeds a line up rather than run into the next one', () => {
+    const [l] = parseLRC('[00:00.00]seven little engines over yellow mountain\n[00:02.00]next');
+    const t = wordTimes(l, 0.45);
     expect(t).toEqual([...t].sort((a, b) => a - b));
-    expect(t[t.length - 1]).toBeLessThanOrEqual(l.t + (l.end - l.t) * 0.7);
+    expect(t[t.length - 1]).toBeLessThan(2);
+  });
+
+  it('takes a slower pace from a sheet with longer lines', () => {
+    const sheet = (gap: number): number =>
+      songPace(
+        parseLRC(
+          [0, 1, 2, 3].map((i) => `[00:${String(i * gap).padStart(2, '0')}.00]paper lantern on the table`).join('\n'),
+        ),
+      );
+    expect(sheet(5)).toBeGreaterThan(sheet(2) * 1.5);
   });
 });

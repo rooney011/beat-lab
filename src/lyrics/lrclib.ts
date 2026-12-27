@@ -37,10 +37,10 @@ export async function findSyncedLyrics(
     const res = await fetch(url, { signal });
     if (!res.ok) continue;
     const body = (await res.json()) as LrclibRecord | LrclibRecord[];
+    // Of several versions, the one closest in length is the likeliest to be this recording.
+    const off = (x: LrclibRecord): number => (query.duration && x.duration ? Math.abs(x.duration - query.duration) : 5);
     const rec = Array.isArray(body)
-      ? body.find(
-          (x) => x?.syncedLyrics && (!query.duration || !x.duration || Math.abs(x.duration - query.duration) < 6),
-        )
+      ? body.filter((x) => x?.syncedLyrics && off(x) < 6).sort((a, b) => off(a) - off(b))[0]
       : body;
     if (rec?.syncedLyrics)
       return { syncedLyrics: rec.syncedLyrics, artistName: rec.artistName, trackName: rec.trackName };

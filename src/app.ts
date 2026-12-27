@@ -171,6 +171,8 @@ export class App {
   dockShare = 0;
   /** The part of it that stays when the controls hide (the bottom tab bar on small screens). */
   tabShare = 0;
+  /** Share of the stage height behind the buttons along the top. */
+  topShare = 0;
 
   private readonly strip: BandStrip;
   private playback: PlaybackEngine | null = null;
@@ -583,6 +585,7 @@ export class App {
       s: { ...st, layout: 'mobile', strict: true },
       wipe: () => null,
       inset: studio.captionShare,
+      top: 0,
     };
     studio.renderFrame(clipFrame, t);
   }
@@ -1056,6 +1059,7 @@ export class App {
       wipe: (ms) => this.director.advanceWipe(t, ms),
       envelope: this.features.sinT[0],
       inset: this.stageInset(st),
+      top: st.clean || st.idle ? 0 : this.topShare,
       drawLyrics: (c, D, k, kick) => {
         if (songT < 0 || !this.lyrics.active) return;
         this.lyrics.draw({

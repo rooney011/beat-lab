@@ -63,7 +63,7 @@ export interface FxFlags {
   stamps: boolean;
   lyrics: boolean;
   dancers: boolean;
-  glitch: boolean;
+  slices: boolean;
   grain: boolean;
 }
 

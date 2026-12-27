@@ -210,6 +210,8 @@ export class Bandstand {
       H: number;
       /** Panels fill the stage down to here; below is the player bar. */
       floor: number;
+      /** Buttons cover the stage down to here; heads stay below. */
+      clear: number;
       k: number;
       D: Dim;
       phone: boolean;
@@ -259,8 +261,9 @@ export class Bandstand {
         c.drawImage(sun, -sun.width / 2, -sun.height / 2);
       } else c.drawImage(this.tone(dots === ground ? INK : dots, w, h * 0.6, k), -w / 2, -h * 0.1);
       c.translate(-x - w / 2, -y - h / 2);
-      const top = y < tall * 0.1;
-      closeUp(p.who === 'solo' ? o.solo : p.who, { x, y, w, h }, top && o.lyrics ? (o.phone ? 0.38 : 0.2) : 0);
+      const words = o.lyrics && y < tall * 0.1 ? (o.phone ? 0.38 : 0.2) : 0;
+      const hidden = Math.max(0, Math.min(0.35, (o.clear - y) / h));
+      closeUp(p.who === 'solo' ? o.solo : p.who, { x, y, w, h }, Math.max(words, hidden / (1 - hidden)));
       c.restore();
       c.lineWidth = 6 * k;
       c.lineJoin = 'miter';

@@ -30,7 +30,7 @@ const FX_ITEMS: [keyof FxFlags, string, string][] = [
   ['dancers', 'Ink crew', 'Six 3D characters that dance to the beat and the mood.'],
   ['letters', 'Sound lettering', 'Comic sound words on the biggest hits.'],
   ['stamps', 'Impact stamps', 'Shapes, ink splats and streaks on hits.'],
-  ['glitch', 'Slice glitch', 'Static Bloom only.'],
+  ['slices', 'Torn scenery', 'Rips the background into strips on big hits. Static Bloom only.'],
   ['grain', 'Grain', 'Paper texture over the stage.'],
 ];
 
@@ -547,7 +547,7 @@ export class Shell {
     }
   }
 
-  /** Tell the stage how much of it the player bar and tab bar cover, so the band stands above them. */
+  /** Tell the stage how much of it the bars cover, so the band stands above them and close-ups clear the top one. */
   private measure(): void {
     const H = this.root.clientHeight || 1;
     const nav = byId('nav');
@@ -557,6 +557,8 @@ export class Shell {
     this.app.dockShare = this.np.offsetHeight ? Math.max(tabs, share(top)) : tabs;
     this.root.style.setProperty('--dock', `${Math.round(H * this.app.dockShare)}px`);
     this.app.tabShare = tabs;
+    const bar = document.querySelector('.pos-top')?.getBoundingClientRect();
+    this.app.topShare = bar?.height ? Math.min(0.3, (bar.bottom + 8) / H) : 0;
     // Messages stand on whichever player is showing.
     const mini = byId('mini');
     const over = mini.offsetHeight ? share(mini.getBoundingClientRect().top) : this.app.dockShare;

@@ -61,6 +61,16 @@ interface Spark {
 const SOUND_WORDS = ['THOOM', 'KRAK', 'BLAM', 'ZZAP', 'WHUMP', 'SKRT', 'BOOM', 'FWOOSH', 'KA-CHUNK', 'BRAKKA'];
 const STAMP_TYPES: readonly StampType[] = ['star', 'burst', 'disc', 'bolt', 'block'];
 
+/** How far a sound word's balloon points reach, as a share of its radius. */
+const BALLOON = 1.26;
+
+/** Keep a sound word (`half` is half its width) inside a stage `W` wide, shrinking it if it must. */
+export function placeWord(x: number, half: number, W: number): { x: number; scale: number } {
+  const scale = Math.min(1, (W * 0.48) / half);
+  const room = half * scale + W * 0.01;
+  return { x: Math.max(room, Math.min(W - room, x)), scale };
+}
+
 export interface StageBox {
   W: number;
   H: number;
@@ -150,7 +160,8 @@ export class Hits {
     this.letter = {
       w: pick(SOUND_WORDS),
       x: W * (mob ? 0.5 : 0.3 + Math.random() * 0.45),
-      y: H * (mob ? 0.16 : 0.16 + Math.random() * 0.16),
+      // Low enough to clear the bar at the top (and the phone's level strip under it).
+      y: H * (mob ? 0.2 : 0.27 + Math.random() * 0.1),
       rot: ((Math.random() * 16 - 8) * Math.PI) / 180,
       t0: t,
       j: randomList(12),
@@ -158,7 +169,7 @@ export class Hits {
     this.lastLetter = t;
   }
 
-  /** Stamps, splats and streaks (they sit under the sparks and sound word). */
+  /** Stamps, splats and streaks (they sit under the dancers, the sparks and the sound word). */
   drawImpacts(dc: DrawContext): void {
     this.drawSplats(dc);
     this.drawStamps(dc);
@@ -367,7 +378,7 @@ export class Hits {
   drawLetter(dc: DrawContext): void {
     const L = this.letter;
     if (!L) return;
-    const { c, t, D, md, k } = dc;
+    const { c, t, D, W, md, k } = dc;
     const age = t - L.t0;
     if (age > 640) {
       this.letter = null;
@@ -379,18 +390,19 @@ export class Hits {
     if (age < 120) s = 1.45 - 0.45 * slam(age / 120);
     else if (age > 440) a = Math.max(0, 1 - (age - 440) / 200);
     c.save();
-    c.globalAlpha = a;
-    c.translate(L.x, L.y);
-    c.rotate(L.rot);
-    c.scale(s, s);
     c.font = `${Math.round(sz)}px ${FONT_DISPLAY}`;
     const tw = c.measureText(L.w).width;
     const rx = tw * 0.6 + sz * 0.5;
     const ry = sz * 0.95;
+    const at = placeWord(L.x, rx * BALLOON, W);
+    c.globalAlpha = a;
+    c.translate(at.x, L.y);
+    c.rotate(L.rot);
+    c.scale(s * at.scale, s * at.scale);
     const bal = new Path2D();
     for (let i = 0; i < 36; i++) {
       const an = (i / 36) * Math.PI * 2;
-      const rr = i % 2 === 0 ? 1.12 + 0.14 * L.j[i % 12] : 0.86;
+      const rr = i % 2 === 0 ? 1.12 + (BALLOON - 1.12) * L.j[i % 12] : 0.86;
       const x = Math.cos(an) * rx * rr;
       const y = Math.sin(an) * ry * rr;
       if (i) bal.lineTo(x, y);

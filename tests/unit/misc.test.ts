@@ -42,6 +42,8 @@ describe('sanitize (stored settings)', () => {
     expect(
       sanitize({ dose: 900 as number, motion: 'sideways' as 'on', syncMs: -5, quality: 'ultra' as 'low' }),
     ).toEqual({});
+    // The old tearing switch was saved as on for everyone; it must not bring the effect back.
+    expect(sanitize({ fx: { glitch: true } as unknown as typeof DEFAULT_FX }).fx?.slices).toBe(false);
     expect(sanitize({ fx: { cuts: false, bogus: true } as unknown as typeof DEFAULT_FX }).fx).toEqual({
       ...DEFAULT_FX,
       cuts: false,

@@ -37,6 +37,8 @@ export interface StageFrame {
   envelope: Float32Array;
   /** Share of the stage height covered by the player bar, so the band stands above it. */
   inset: number;
+  /** Share of the stage height covered by the buttons along the top, so close-ups keep faces below them. */
+  top: number;
 }
 
 type Eased = { bg: number; word: number; towers: number };
@@ -44,8 +46,9 @@ type Eased = { bg: number; word: number; towers: number };
 /**
  * The stage renderer. Layers are drawn into an off-screen scene canvas under a "camera"
  * (beat shake, slow roll, pulse zoom), then composited to the visible canvas: whole, slam-zoomed,
- * or re-cut into comic panels. Static Bloom adds slice glitch and scanlines; lyrics, dimension
- * wipes and the photosensitivity guards go on top.
+ * or re-cut into comic panels. Static Bloom adds scanlines (and torn scenery, if switched on).
+ * Sound words, lyrics, dimension wipes and the photosensitivity guards go on top, so a panel cut
+ * never crops a word.
  */
 export class Stage {
   readonly canvas: HTMLCanvasElement;
@@ -77,7 +80,7 @@ export class Stage {
   private cutT = -9999;
   private cutFlash = false;
   private invertOK = false;
-  private glitchFrames = 0;
+  private tearFrames = 0;
   private readonly eased: Eased = { bg: 1, word: 1, towers: 1 };
   private readonly swapCache = new Map<string, Dim>();
   /** Per (dimension, swap, cover palette) tinted dimension, so nothing is allocated per frame. */
@@ -243,6 +246,30 @@ export class Stage {
     if (this.cutFlash && this.inset >= 0) this.bandCut = 0;
   }
 
+  /**
+   * Static Bloom's optional tear: shift strips of the scene sideways for a few frames on a hit. It
+   * runs before the figures are drawn, so it can never cut a dancer or the band apart.
+   */
+  private tear(f: Features, k: number, tr: number): void {
+    if (this.tearFrames > 0) {
+      const { width: W, height: H } = this.scene;
+      const c = this.sx;
+      this.tx.globalCompositeOperation = 'copy';
+      this.tx.drawImage(this.scene, 0, 0);
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      const n = 3 + Math.floor(Math.random() * 7);
+      for (let i = 0; i < n; i++) {
+        const y = Math.random() * H;
+        const h = Math.max(1, Math.min((6 + Math.random() * 56) * k, H - y));
+        const dx = (Math.random() * 2 - 1) * W * 0.04 * Math.max(0.3, tr);
+        c.drawImage(this.temp, 0, y, W, h, dx, y, W, h);
+      }
+      c.restore();
+      this.tearFrames--;
+    } else if ((f.highs > 0.75 && Math.random() < 0.2) || f.strong) this.tearFrames = 2 + Math.floor(Math.random() * 3);
+  }
+
   private dimFor(dim: number, profile: SongProfile | null): Dim {
     const D0 = DIMS[dim];
     if (!profile?.swap) return D0;
@@ -344,11 +371,15 @@ export class Stage {
     const shy = Math.sin(this.camDir) * ck * 10 * k;
     const camZ = 1 + ck * 0.035 + (calm ? 0 : f.pulse * 0.015 + this.tension * 0.03);
     const camR = calm ? 0 : Math.sin(t * 0.00025) * 0.015 + ck * 0.01;
-    sc.save();
-    sc.translate(W / 2 + shx, H / 2 + shy);
-    sc.rotate(camR);
-    sc.scale(camZ, camZ);
-    sc.translate(-W / 2, -H / 2);
+    const camera = (c: CanvasRenderingContext2D): void => {
+      c.save();
+      c.translate(W / 2 + shx, H / 2 + shy);
+      c.rotate(camR);
+      c.scale(camZ, camZ);
+      c.translate(-W / 2, -H / 2);
+    };
+    camera(sc);
+    const torn = D.id === 'static' && s.fx.slices && s.playing && !calm;
     const budget = LAYERS[dim];
     const [desk, phone] = CREW_COUNT[dim];
     const dancers = s.fx.dancers && budget.crew ? (mob ? phone : desk) : 0;
@@ -378,6 +409,7 @@ export class Stage {
       this.inset = this.inset < 0 ? fr.inset : this.inset + (fr.inset - this.inset) * Math.min(1, dt * 6);
       const to = { x: 0, y: 0, w: W, h: Math.round(H * (1 - this.inset)) };
       this.bandstand.draw(dc, to.h * 0.93);
+      if (torn) this.tear(f, k, tr);
       if (this.bandCut < 0) crew?.band(sc, to);
     } else {
       this.director.setDim(dim, t);
@@ -401,6 +433,11 @@ export class Stage {
       if (this.eased.word > 0.01) this.word.draw(dc, fr.word, this.eased.word);
       if (this.eased.towers > 0.01) drawTowers(dc, this.eased.towers);
       drawString(dc, fr.envelope);
+      if (!calm) this.rings.draw(dc);
+      this.burst.draw(dc);
+      if (s.fx.stamps && !calm) this.hits.drawImpacts(dc);
+      if (torn) this.tear(f, k, tr);
+      // The dancers go in front of the burst and the stamps: on a phone one stands right below it.
       if (crew) this.crew.draw3d(dc, crew);
       else if (s.fx.dancers && live && crew3d.flat)
         this.crew.draw(dc, {
@@ -409,13 +446,7 @@ export class Stage {
           mood: s.mood as MoodId | null,
           playing: s.playing,
         });
-    }
-    if (!band) {
-      if (!calm) this.rings.draw(dc);
-      this.burst.draw(dc);
-      if (s.fx.stamps && !calm) this.hits.drawImpacts(dc);
       this.hits.drawSparks(dc, s.playing && live ? f.spark : 0);
-      this.hits.drawLetter(dc);
     }
     sc.restore();
     // Band mode is centred and mostly paper, so its corners are shaded less.
@@ -450,6 +481,7 @@ export class Stage {
           W,
           H,
           floor: H * (1 - this.inset),
+          clear: H * fr.top,
           k,
           D,
           phone: mob,
@@ -510,28 +542,17 @@ export class Stage {
       }
     }
 
-    if (D.id === 'static') {
-      if (!calm && s.fx.glitch && s.playing) {
-        if (this.glitchFrames > 0) {
-          this.tx.globalCompositeOperation = 'copy';
-          this.tx.drawImage(cv, 0, 0);
-          const n = 3 + Math.floor(Math.random() * 7);
-          for (let i = 0; i < n; i++) {
-            const y = Math.random() * H;
-            const h = Math.max(1, Math.min((6 + Math.random() * 56) * k, H - y));
-            const dx = (Math.random() * 2 - 1) * W * 0.04 * Math.max(0.3, tr);
-            ctx.drawImage(this.temp, 0, y, W, h, dx, y, W, h);
-          }
-          this.glitchFrames--;
-        } else if ((f.highs > 0.75 && Math.random() < 0.2) || f.strong)
-          this.glitchFrames = 2 + Math.floor(Math.random() * 3);
-      }
-      if (this.scan) {
-        ctx.globalAlpha = 0.18;
-        ctx.fillStyle = this.scan;
-        ctx.fillRect(0, 0, W, H);
-        ctx.globalAlpha = 1;
-      }
+    if (!band) {
+      camera(ctx);
+      this.hits.drawLetter({ ...dc, c: ctx });
+      ctx.restore();
+    }
+
+    if (D.id === 'static' && this.scan) {
+      ctx.globalAlpha = 0.18;
+      ctx.fillStyle = this.scan;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
     }
 
     if (s.fx.lyrics && live && s.source) fr.drawLyrics(ctx, D, k, this.kick);

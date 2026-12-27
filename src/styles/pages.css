@@ -138,15 +138,28 @@
   position: absolute;
   inset: 0;
   z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   overflow: hidden auto;
   background: var(--yellow);
   color: var(--ink);
   transition:
     opacity 400ms cubic-bezier(0.65, 0, 0.35, 1),
     transform 400ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+/* Holds the page together: at least as tall as the window, and artwork past its edges is cut off
+   instead of making the page longer. Live input has the same. */
+.cover__sheet,
+.input__sheet {
+  position: relative;
+  min-height: 100%;
+  overflow: hidden;
+  display: flex;
+}
+.cover__sheet {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.input__sheet {
+  justify-content: flex-end;
 }
 .cover.is-leaving {
   opacity: 0;
@@ -311,6 +324,9 @@
   margin-left: auto !important;
   max-width: 620px;
 }
+.cover__priv {
+  text-wrap: balance;
+}
 .cover__priv a {
   color: inherit;
 }
@@ -327,10 +343,8 @@
 .input {
   background: var(--blue);
   padding: 0;
-  display: flex;
-  justify-content: flex-end;
 }
-.input > img {
+.input__sheet > img {
   position: absolute;
   pointer-events: none;
 }
@@ -349,20 +363,20 @@
   left: 8%;
   bottom: max(20px, calc(var(--dock, 0px) - 8px));
   width: auto;
-  height: min(690px, 77vh);
+  height: min(690px, 77vh, calc(100vh - var(--player, 0px) - 90px));
 }
 .input__tape {
   left: 31%;
   bottom: max(28px, var(--dock, 0px));
   width: auto;
-  height: min(500px, 56vh);
+  height: min(500px, 56vh, calc((100vh - var(--player, 0px) - 90px) * 0.73));
   animation-delay: -250ms;
 }
 .input__main {
   position: relative;
   width: min(620px, 46%);
   margin-right: 28px;
-  padding: 104px 0 calc(var(--dock, 0px) + 28px);
+  padding: 104px 0 calc(var(--player, 0px) + 28px);
   display: grid;
   align-content: start;
   gap: 22px;
@@ -645,6 +659,9 @@
 .clip h2 {
   margin: 0;
 }
+.clip > .vh {
+  top: 0;
+}
 .clip__rec {
   min-height: 100%;
   display: grid;
@@ -697,7 +714,7 @@
   border: 5px solid var(--yellow);
   background: var(--ink);
   box-shadow: 0 0 0 3px var(--ink);
-  height: min(820px, 92vh);
+  height: min(820px, calc(100vh - 56px));
   aspect-ratio: 9 / 16;
 }
 .clip__view[data-shape='square'] {
@@ -946,6 +963,85 @@
   }
 }
 
+/* ---------- short windows, such as a laptop with the browser's bars showing ---------- */
+@media (min-width: 768px) and (max-height: 800px) {
+  .page:not(.input) {
+    padding-bottom: calc(var(--dock, 0px) + 20px);
+  }
+  .banner {
+    padding: 14px 24px 12px;
+  }
+  .banner__title {
+    font-size: 46px;
+  }
+  .banner__note {
+    margin-top: 12px;
+    font-size: 15px;
+    line-height: 18px;
+  }
+  .settings .banner__crew {
+    width: 92px;
+  }
+  .settings__cols {
+    padding-top: 18px;
+  }
+  .cover__slug {
+    margin-top: 16px;
+  }
+  .cover__main {
+    padding: 14px 36px 16px;
+  }
+  .cover__name {
+    font-size: clamp(64px, min(13.4vw, 18vh), 150px);
+  }
+  .cover__panel {
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .cover__tag {
+    padding: 10px 16px;
+    font-size: 18px;
+    line-height: 24px;
+  }
+  .cover__row .btn {
+    min-height: 54px;
+  }
+  .cover__foot {
+    padding: 8px 36px;
+  }
+  .cover__crew {
+    bottom: 66px;
+  }
+  .input__main {
+    padding-top: 92px;
+    padding-bottom: calc(var(--player, 0px) + 16px);
+    gap: 14px;
+  }
+  .input__title {
+    font-size: 54px;
+  }
+  .source {
+    padding: 13px 18px;
+  }
+  .source__ic {
+    width: 52px;
+    height: 52px;
+  }
+  .source h3 {
+    font-size: 21px;
+    line-height: 25px;
+  }
+  .source p {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .input__note {
+    padding: 10px 16px;
+    font-size: 15px;
+    line-height: 21px;
+  }
+}
+
 /* ---------- tablet and phone: the tab bar is at the bottom ---------- */
 @media (max-width: 1199px) {
   .page,
@@ -1089,7 +1185,7 @@
     height: 60%;
     bottom: 200px;
   }
-  .cover::before {
+  .cover__sheet::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -1215,7 +1311,7 @@
   .input__tone {
     height: 50%;
   }
-  .input > .input__sol {
+  .input__sheet > .input__sol {
     left: 50%;
     margin-left: -122px;
     top: calc(78px + env(safe-area-inset-top));
@@ -1226,7 +1322,8 @@
     width: 100%;
     min-height: 100%;
     margin: 0;
-    padding: calc(22px + env(safe-area-inset-top)) 12px 16px;
+    /* The page already ends above the tab bar; leave room for the player on top of that. */
+    padding: calc(22px + env(safe-area-inset-top)) 12px calc(var(--player, 62px) - var(--tabbar) + 16px);
     align-content: stretch;
     grid-template-rows: 1fr auto auto auto;
     gap: 12px;
@@ -1398,7 +1495,7 @@
     max-width: none;
   }
   .clip__frame {
-    width: min(250px, 30vh);
+    width: min(250px, 27vh);
     border-width: 5px;
   }
   .clip__frame[data-shape='square'] {

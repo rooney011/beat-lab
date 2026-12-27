@@ -175,6 +175,26 @@ test('everything on the pages fits the width of the screen', async ({ page }) =>
   expect(await outside('#library-root')).toEqual([]);
 });
 
+test('the cover, Live input and the empty library fit a short window without scrolling', async ({ page }, info) => {
+  await page.goto('/?debug');
+  // A 1366 × 768 laptop with the browser's bars showing, and a small phone.
+  await page.setViewportSize(
+    info.project.name === 'phone' ? { width: 390, height: 740 } : { width: 1365, height: 649 },
+  );
+  const over = (sel: string): Promise<number> => page.locator(sel).evaluate((el) => el.scrollHeight - el.clientHeight);
+  await expect(page.locator('#cover')).toBeVisible();
+  await expect.poll(() => over('#cover'), { message: 'cover' }).toBeLessThanOrEqual(0);
+  await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
+  await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
+  // With the player showing there is less room still.
+  await read(page, 'a.openInput()');
+  await expect.poll(() => over('#input'), { message: 'live input' }).toBeLessThanOrEqual(0);
+  if (info.project.name === 'phone') return; // the empty library stacks there, and scrolls
+  await read(page, 'a.openLibrary()');
+  await expect(page.locator('.lib-empty')).toBeVisible();
+  await expect.poll(() => over('#library-root'), { message: 'library' }).toBeLessThanOrEqual(0);
+});
+
 test('microphone input (fake device)', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'covered on desktop');
   // Keep hold of the microphone the app is given, to see that it lets go of it.

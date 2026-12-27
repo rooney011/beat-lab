@@ -64,6 +64,7 @@ button {
 }
 .vh {
   position: absolute;
+  margin: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1096,6 +1097,25 @@ input:focus-visible,
   justify-content: center;
   padding: 24px;
   text-align: center;
+}
+
+/* ---------- short windows: a slimmer bar ---------- */
+@media (min-width: 1200px) and (max-height: 800px) {
+  .dock {
+    bottom: 18px;
+  }
+  .np {
+    padding: 8px 12px 8px 8px;
+  }
+  .np__art,
+  .np__tile {
+    width: 50px;
+    height: 50px;
+  }
+  .np .btn.play {
+    width: 50px;
+    height: 50px;
+  }
 }
 
 /* ---------- tablet: the seek bar takes its own row ---------- */

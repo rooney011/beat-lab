@@ -71,93 +71,99 @@
       </div>
 
       <section id="cover" class="cover" aria-labelledby="coverTitle">
-        <img class="cover__burst" src="/art/burst-blue.svg" alt="" />
-        <span class="tone cover__tone" aria-hidden="true"></span>
-        <div class="cover__crew" aria-hidden="true">
-          <img class="bob cover__kiko" src="/art/kiko.webp" width="482" height="733" alt="" />
-          <img class="bob cover__tape" src="/art/tape.webp" width="593" height="741" alt="" />
-          <img class="bob cover__sol" src="/art/sol.webp" width="582" height="870" alt="" />
-          <img class="bob cover__pip" src="/art/pip.webp" width="677" height="675" alt="" />
-        </div>
-        <p class="mono cover__slug">Run 002 · audio-reactive press</p>
-        <div class="cover__main">
-          <h1 id="coverTitle" class="disp cover__name"><span>BEAT</span> <span>LAB</span></h1>
-          <div class="cover__panel">
-            <p class="cover__tag">Play music and watch a print run misfire in time with it.</p>
-            <div class="cover__row">
-              <button id="coverFile" class="btn cta" type="button">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 3h8l4 4v14H6zM14 3v4h4M12 18v-6M9 15l3-3 3 3"></path></svg
-                >Open a file
-              </button>
-              <button id="coverLibrary" class="btn" type="button">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg
-                >Library
-              </button>
-              <button id="coverMic" class="btn" type="button">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
-                >Use mic
-              </button>
-              <button id="coverTab" class="btn" type="button">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 5v4"></path></svg
-                >Share a tab
-              </button>
-            </div>
-            <p class="cover__hint">Or drop a song, and its .lrc for lyrics, anywhere on this page.</p>
+        <div class="cover__sheet">
+          <img class="cover__burst" src="/art/burst-blue.svg" alt="" />
+          <span class="tone cover__tone" aria-hidden="true"></span>
+          <div class="cover__crew" aria-hidden="true">
+            <img class="bob cover__kiko" src="/art/kiko.webp" width="482" height="733" alt="" />
+            <img class="bob cover__tape" src="/art/tape.webp" width="593" height="741" alt="" />
+            <img class="bob cover__sol" src="/art/sol.webp" width="582" height="870" alt="" />
+            <img class="bob cover__pip" src="/art/pip.webp" width="677" height="675" alt="" />
           </div>
-        </div>
-        <div class="cover__foot">
-          <p class="cover__warn">
-            <svg class="ic ic--sm" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 4l9 16H3zM12 10v4M12 17v.1"></path></svg
-            ><span class="cover__more">Contains flashing and fast motion.</span
-            ><span class="cover__less">Flashing and fast motion</span>
-          </p>
-          <button id="coverCalm" class="switch" type="button" role="switch" aria-checked="false">
-            <span class="switch__l">Calm<span class="cover__more"> mode</span></span
-            ><span class="switch__t" aria-hidden="true"></span>
-          </button>
-          <p class="cover__priv">
-            Audio is analysed on your device and never uploaded. Lyrics lookups send only the artist and title to
-            <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>.
-          </p>
+          <p class="mono cover__slug">Run 002 · audio-reactive press</p>
+          <div class="cover__main">
+            <h1 id="coverTitle" class="disp cover__name"><span>BEAT</span> <span>LAB</span></h1>
+            <div class="cover__panel">
+              <p class="cover__tag">Play music and watch a print run misfire in time with it.</p>
+              <div class="cover__row">
+                <button id="coverFile" class="btn cta" type="button">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 3h8l4 4v14H6zM14 3v4h4M12 18v-6M9 15l3-3 3 3"></path></svg
+                  >Open a file
+                </button>
+                <button id="coverLibrary" class="btn" type="button">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg
+                  >Library
+                </button>
+                <button id="coverMic" class="btn" type="button">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
+                  >Use mic
+                </button>
+                <button id="coverTab" class="btn" type="button">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 5h18v14H3zM3 9h18M7 5v4"></path></svg
+                  >Share a tab
+                </button>
+              </div>
+              <p class="cover__hint">Or drop a song, and its .lrc for lyrics, anywhere on this page.</p>
+            </div>
+          </div>
+          <div class="cover__foot">
+            <p class="cover__warn">
+              <svg class="ic ic--sm" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4l9 16H3zM12 10v4M12 17v.1"></path></svg
+              ><span class="cover__more">Contains flashing and fast motion.</span
+              ><span class="cover__less">Flashing and fast motion</span>
+            </p>
+            <button id="coverCalm" class="switch" type="button" role="switch" aria-checked="false">
+              <span class="switch__l">Calm<span class="cover__more"> mode</span></span
+              ><span class="switch__t" aria-hidden="true"></span>
+            </button>
+            <p class="cover__priv">
+              Audio is analysed on your device and never uploaded. Lyrics lookups send only the artist and title to
+              <a href="https://lrclib.net" target="_blank" rel="noopener">LRCLIB</a>.
+            </p>
+          </div>
         </div>
       </section>
 
       <section id="input" class="page input" aria-labelledby="inputTitle" hidden>
-        <img class="input__burst" src="/art/burst-pink.svg" alt="" />
-        <span class="tone input__tone" aria-hidden="true"></span>
-        <img class="bob input__tape" src="/art/keys.webp" width="581" height="845" alt="" />
-        <img class="bob input__sol" src="/art/sol.webp" width="582" height="870" alt="" />
-        <div class="input__main">
-          <h2 id="inputTitle" class="disp input__title" tabindex="-1">Live input</h2>
-          <div id="srcMic" class="source">
-            <span class="source__ic"
-              ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
-            ></span>
-            <div class="source__t">
-              <h3 class="disp">Microphone</h3>
-              <p id="srcMicNote">Point it at a speaker, or sing.</p>
+        <div class="input__sheet">
+          <img class="input__burst" src="/art/burst-pink.svg" alt="" />
+          <span class="tone input__tone" aria-hidden="true"></span>
+          <img class="bob input__tape" src="/art/keys.webp" width="581" height="845" alt="" />
+          <img class="bob input__sol" src="/art/sol.webp" width="582" height="870" alt="" />
+          <div class="input__main">
+            <h2 id="inputTitle" class="disp input__title" tabindex="-1">Live input</h2>
+            <div id="srcMic" class="source">
+              <span class="source__ic"
+                ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"></path></svg
+              ></span>
+              <div class="source__t">
+                <h3 class="disp">Microphone</h3>
+                <p id="srcMicNote">Point it at a speaker, or sing.</p>
+              </div>
+              <button id="btnMic" class="btn" type="button">Use mic</button>
             </div>
-            <button id="btnMic" class="btn" type="button">Use mic</button>
-          </div>
-          <div id="srcTab" class="source">
-            <span class="source__ic"
-              ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 9h18M7 5v4"></path></svg
-            ></span>
-            <div class="source__t">
-              <h3 class="disp">Share a tab</h3>
-              <p id="srcTabNote">Play music in another browser tab and share its sound.</p>
+            <div id="srcTab" class="source">
+              <span class="source__ic"
+                ><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M3 5h18v14H3zM3 9h18M7 5v4"></path></svg
+              ></span>
+              <div class="source__t">
+                <h3 class="disp">Share a tab</h3>
+                <p id="srcTabNote">Play music in another browser tab and share its sound.</p>
+              </div>
+              <button id="btnTab" class="btn" type="button">Choose tab</button>
             </div>
-            <button id="btnTab" class="btn" type="button">Choose tab</button>
+            <p class="input__note">
+              Sound is analysed on your device and never uploaded. Live input has no timeline, so lyrics and seeking are
+              off.
+            </p>
           </div>
-          <p class="input__note">
-            Sound is analysed on your device and never uploaded. Live input has no timeline, so lyrics and seeking are
-            off.
-          </p>
         </div>
       </section>
 

@@ -914,6 +914,98 @@ button.lib-act:hover {
   transition: none;
 }
 
+/* The empty library fits its window: the art takes the height the banner and the player leave over. */
+@media (min-width: 768px) {
+  .lib {
+    --head: 390px;
+  }
+  .lib-empty {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .lib-empty__art {
+    width: clamp(200px, calc((100vh - var(--player, 0px) - var(--head)) * 1.04), min(560px, 42vw));
+  }
+  .lib-empty h3 {
+    text-wrap: balance;
+    font-size: clamp(34px, min(5vw, 7.4vh), 72px);
+  }
+}
+@media (min-width: 768px) and (max-height: 800px) {
+  .lib {
+    --head: 290px;
+  }
+  .lib .banner {
+    padding-bottom: 6px;
+  }
+  .lib .banner__crew {
+    bottom: -42px;
+  }
+  .lib .banner__crew--pip {
+    width: 138px;
+  }
+  .lib .banner__crew--kiko {
+    width: 92px;
+  }
+  .lib .banner__crew--tape {
+    width: 112px;
+  }
+  .lib-acts:not(.is-big) .btn {
+    min-height: 44px;
+    font-size: 15px;
+  }
+  .lib-tab {
+    height: 42px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+  .lib-main {
+    padding-top: 18px;
+  }
+  .lib-empty section {
+    gap: 14px;
+  }
+  .lib-empty p {
+    font-size: 17px;
+    line-height: 24px;
+  }
+  .lib-empty .lib-dim {
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .lib-acts.is-big .btn {
+    min-height: 54px;
+    padding: 0 22px;
+    font-size: 17px;
+  }
+  .lib-grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 22px 22px;
+  }
+  .lib-artist {
+    padding: 9px 0;
+  }
+  .lib-artist .lib-cover {
+    width: 64px;
+  }
+  .lib-artist__name {
+    font-size: clamp(22px, 2.4vw, 32px);
+  }
+  .lib-albumpage {
+    grid-template-columns: minmax(240px, 310px) minmax(0, 1fr);
+  }
+  .lib-panel {
+    gap: 14px;
+    padding: 16px 20px 20px;
+  }
+  .lib-search {
+    height: 60px;
+  }
+  .lib-search input {
+    height: 50px;
+    font-size: 24px;
+  }
+}
+
 /* Small laptops: the album's songs need the key column's room for their titles. */
 @media (max-width: 1399px) {
   .lib-table--album {
@@ -933,9 +1025,6 @@ button.lib-act:hover {
   }
   .lib .banner__crew--tape {
     width: 154px;
-  }
-  .lib-empty {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
   .lib-table {
     --cols: minmax(0, 1fr) 104px 56px 80px 56px 48px;

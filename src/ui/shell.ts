@@ -1,4 +1,5 @@
-import type { App } from '../app';
+import { type App, onStage } from '../app';
+import { MAX_DELAY_MS } from '../analysis/sync';
 import { LiveSource } from '../audio/sources';
 import { DIMS } from '../config/dims';
 import { MOODS } from '../config/moods';
@@ -6,7 +7,7 @@ import type { Analysis, AppState, FxFlags, Lineup, MotionPref, Quality } from '.
 import type { TrackAnalysis } from '../library/types';
 import { formatTime } from '../util/math';
 import { ListeningOrb } from './listening-orb';
-import { renderCard } from './cards';
+import { renderCard, SHORTCUTS } from './cards';
 import { all, attr, byId, h, ICONS, text } from './dom';
 
 const STATUS_WORDS: Record<AppState['status'], string> = {
@@ -23,7 +24,7 @@ const STATUS_CLASS: Partial<Record<AppState['status'], string>> = {
 };
 
 const FX_ITEMS: [keyof FxFlags, string, string][] = [
-  ['cuts', 'Panel cuts', 'Strong beats re-cut the stage into comic panels.'],
+  ['cuts', 'Panel cuts', 'Splits the stage into comic panels on big hits.'],
   ['plates', 'Plate misregistration', 'Beats knock the inks out of line.'],
   ['lyrics', 'Lyrics', 'Synced caption boxes from LRCLIB or your .lrc file.'],
   ['dancers', 'Ink crew', 'Six 3D characters that dance to the beat and the mood.'],
@@ -64,13 +65,14 @@ export class Shell {
   private readonly segButtons: { group: keyof typeof SEGS; value: string; el: HTMLButtonElement }[] = [];
   private readonly tabOk = LiveSource.tabSupported();
   private dragDepth = 0;
-  /** Where focus was before a dialog or the drawer opened, so it can go back there. */
+  /** Where focus was before a dialog or Settings opened, so it can go back there. */
   private returnFocus: HTMLElement | null = null;
   private scrubbing = false;
   /** The playing track's analysis, for the energy-curve seek bar + BPM/key/drop chips (null if none). */
   private analysis: TrackAnalysis | null = null;
   private libMounted = false;
-  /** The lazily-loaded library/playback module (null until the library screen is first opened). */
+  private libLoading: Promise<void> | null = null;
+  /** The lazily-loaded library/playback module (null until the library or Settings is first opened). */
   private lib: typeof import('../library/store') | null = null;
   private crossSec = 4;
   /** The chip-sized listening globe, shown in the "Reading mood" chip. */
@@ -85,11 +87,11 @@ export class Shell {
     app.store.subscribe((s, prev) => {
       this.render(s, prev);
       // On phones, hold background analysis off the main thread while Now Playing is drawing.
-      this.lib?.setAnalysisBusy(s.screen === 'live' && s.playing && s.layout === 'mobile');
+      this.lib?.setAnalysisBusy(onStage(s) && s.playing && s.layout === 'mobile');
     });
     app.onFrame = (a) => this.frame(a);
     const measure = new ResizeObserver(() => this.measure());
-    for (const id of ['app', 'np', 'nav']) measure.observe(byId(id));
+    for (const id of ['app', 'np', 'nav', 'mini']) measure.observe(byId(id));
     this.render(app.state, null);
     setInterval(() => this.updateHud(), 200);
   }
@@ -155,7 +157,13 @@ export class Shell {
         host.append(b);
       }
     }
-    if (!this.tabOk) byId('coverTab').classList.add('is-off');
+    byId('keyList').append(...SHORTCUTS.flatMap(([k, v]) => [h('dt', { class: 'mono' }, k), h('dd', {}, v)]));
+    byId<HTMLInputElement>('syncRange').max = String(MAX_DELAY_MS);
+    if (!this.tabOk) {
+      byId('coverTab').classList.add('is-off');
+      byId('btnTab').classList.add('is-off');
+      text(byId('srcTabNote'), 'Needs Chrome or Edge on a computer.');
+    }
   }
 
   private pickSeg(group: keyof typeof SEGS, value: string): void {
@@ -175,6 +183,8 @@ export class Shell {
     on('coverTab', () => app.pickSource('tab'));
     on('coverCalm', () => app.toggleCalm());
     on('btnHud', () => app.set({ hud: !app.state.hud }));
+    on('btnCover', () => app.set({ screen: 'cover', settings: false, clean: false }));
+    on('pageOpen', () => app.openFilePicker());
     on('btnClean', () => app.set({ clean: true }));
     on('btnUnclean', () => app.set({ clean: false }));
     on('btnFull', () => app.fullscreen());
@@ -182,16 +192,23 @@ export class Shell {
     on('btnOpen', () => app.openFilePicker());
     on('modeVisuals', () => app.setStageMode('visuals'));
     on('modeBand', () => app.setStageMode('band'));
-    on('btnMix', () => app.set({ mix: !app.state.mix }));
+    // Mix changes what is on the stage, so from another page it goes there first.
+    on('btnMix', () => {
+      if (onStage(app.state)) app.set({ mix: !app.state.mix });
+      else app.set({ screen: 'live', settings: false, mix: true });
+    });
     on('btnMixClose', () => {
       app.set({ mix: false });
       byId('btnMix').focus();
     });
-    on('navNow', () => app.set({ screen: app.state.source ? 'live' : 'cover', drawer: false, clean: false }));
+    on('navNow', () => app.openStage());
     on('navLibrary', () => app.openLibrary());
-    on('navLive', () => app.set({ screen: 'cover', drawer: false }));
-    on('navSettings', () => app.set({ drawer: !app.state.drawer }));
-    on('miniOpen', () => app.set({ screen: app.state.source ? 'live' : 'cover' }));
+    on('navLive', () => app.openInput());
+    on('navSettings', () => app.openSettings());
+    on('btnMic', () => this.toggleLive('mic'));
+    on('btnTab', () => this.toggleLive('tab'));
+    on('btnStopLive', () => app.stopLive());
+    on('miniOpen', () => app.openStage());
     on('miniPlay', () => app.togglePlay());
     on('miniNext', () => this.lib?.nextTrack());
     on('btnPlay', () => app.togglePlay());
@@ -203,6 +220,15 @@ export class Shell {
     on('btnClipDrop', () => app.clipTheDrop());
     on('clipAudio', () => app.set({ visualsOnly: !app.state.visualsOnly }));
     on('clipStop', () => app.stopClip());
+    const remake = (change: Parameters<App['remakeClip']>[0]): void => {
+      this.remaking = true;
+      app.remakeClip(change);
+      this.remaking = false;
+    };
+    on('clipTall', () => app.state.clip.aspect !== '9:16' && remake({ aspect: '9:16' }));
+    on('clipSquare', () => app.state.clip.aspect !== '1:1' && remake({ aspect: '1:1' }));
+    on('clipSound', () => remake({ sound: app.state.visualsOnly }));
+    this.bindClipPlayer();
     on('clipShare', () => app.clipShare());
     on('clipSave', () => app.clipSave());
     on('clipDiscard', () => app.discardClip());
@@ -210,14 +236,15 @@ export class Shell {
     on('btnCalm', () => app.toggleCalm());
     on('btnCrew', () => app.toggleFx('dancers'));
     on('btnLyrics', () => app.toggleFx('lyrics'));
-    on('btnCloseDrawer', () => app.set({ drawer: false }));
     on('wake', () => app.resumeAudio());
-    for (const b of all<HTMLButtonElement>(document, '[data-sync]'))
-      b.addEventListener('click', () => app.nudgeSync(Number(b.dataset.sync)));
+    for (const b of all<HTMLButtonElement>(document, '[data-auto]'))
+      b.addEventListener('click', () => app.toggleAuto());
+    const sync = byId<HTMLInputElement>('syncRange');
+    sync.addEventListener('input', () => app.setSync(Number(sync.value)));
+    const cross = byId<HTMLInputElement>('crossRange');
+    cross.addEventListener('input', () => this.lib?.setCrossfade(Number(cross.value)));
     for (const b of all<HTMLButtonElement>(document, '[data-sync-auto]'))
       b.addEventListener('click', () => app.toggleSyncAuto());
-    for (const b of all<HTMLButtonElement>(document, '[data-cross]'))
-      b.addEventListener('click', () => this.lib?.setCrossfade(this.crossSec + Number(b.dataset.cross)));
     byId('autoMix').addEventListener('click', () => this.lib?.setAutoMix(!this.lib.autoMix.value));
     for (const b of all<HTMLButtonElement>(document, '[data-toggle]')) {
       const key = b.dataset.toggle as 'autoHide' | 'shortcuts' | 'lyricsOnline' | 'aiMood' | 'coverColours';
@@ -251,7 +278,8 @@ export class Shell {
     for (const ev of ['pointermove', 'pointerdown', 'wheel'] as const)
       window.addEventListener(ev, () => app.poke(), { passive: true });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Tab' && app.state.card) this.trapFocus(e);
+      if (e.key === 'Tab' && app.state.card) this.trapFocus(e, byId('card'));
+      else if (e.key === 'Tab' && !byId('clip').hidden) this.trapFocus(e, byId('clip'));
       app.onKey(e);
     });
     const root = this.root;
@@ -269,8 +297,22 @@ export class Shell {
       e.preventDefault();
       this.dragDepth = 0;
       app.set({ dragging: false });
-      if (e.dataTransfer?.files.length) app.takeFiles(e.dataTransfer.files);
+      const files = e.dataTransfer?.files;
+      if (!files?.length) return;
+      // On the library page a drop adds the songs; everywhere else it plays.
+      if (this.importsDrops(app.state) && this.lib) void this.lib.importFiles(files);
+      else app.takeFiles(files);
     });
+  }
+
+  /** The Live page's buttons start a source, or stop the one that is running. */
+  private toggleLive(kind: 'mic' | 'tab'): void {
+    if (this.app.state.source === kind) this.app.stopLive();
+    else this.app.pickSource(kind);
+  }
+
+  private importsDrops(s: AppState): boolean {
+    return s.screen === 'library' && !s.settings;
   }
 
   // ---------------------------------------------------------------- render
@@ -278,19 +320,35 @@ export class Shell {
   private render(s: AppState, prev: AppState | null): void {
     const root = this.root;
     const D = DIMS[s.dim];
-    const cover = s.screen === 'cover';
+    const settings = s.settings;
+    const cover = s.screen === 'cover' && !settings;
+    const library = s.screen === 'library' && !settings;
+    const input = s.screen === 'input' && !settings;
+    const stage = onStage(s);
+    const live = s.source === 'mic' || s.source === 'tab';
+    const clipping = s.clip.phase !== 'idle' && s.clip.phase !== 'error';
     root.dataset.layout = s.layout;
     root.classList.toggle('is-cover', cover);
     root.classList.toggle('is-idle', s.idle && !cover);
     root.classList.toggle('is-clean', s.clean && !cover);
     root.classList.toggle('is-calm', s.reduce);
     root.classList.toggle('is-drag', s.dragging);
+    root.classList.toggle('is-page', library || input || settings);
+    root.classList.toggle('is-input', input);
+    root.classList.toggle('is-stage', stage);
+    root.classList.toggle('is-live', live);
+    root.classList.toggle('is-clipping', clipping);
+    root.classList.toggle('has-source', !!s.source);
+    text(byId('dropText'), this.importsDrops(s) ? 'DROP TO IMPORT' : 'DROP TO PLAY');
 
     // Library (full-screen overlay; the Preact app mounts lazily on first open)
-    const library = s.screen === 'library';
-    root.classList.toggle('is-library', library);
     byId('library-root').hidden = !library;
     if (library && !this.libMounted) void this.ensureLibrary();
+    this.lib?.setHost({
+      play: s.source !== 'file' || !this.app.deckId ? 'off' : s.playing ? 'playing' : 'paused',
+      coverColours: s.coverColours,
+    });
+    this.renderInput(s, input);
     this.renderNav(s, prev);
 
     // Cover
@@ -315,15 +373,25 @@ export class Shell {
       'aria-label',
       `${STATUS_WORDS[s.status]}${M ? `, ${M.label}` : ''}${s.bpm ? `, ${s.bpm} BPM` : ''}. Tuning readout`,
     );
-    this.hud.hidden = !s.hud || cover;
-    byId('btnUnclean').hidden = !(s.clean && !cover);
+    this.hud.hidden = !s.hud || !stage;
+    byId('btnUnclean').hidden = !(s.clean && stage);
 
     // Now playing
     const meta = s.meta;
     const title = byId('npTitle');
     text(title, s.title || 'No track yet');
     title.title = s.title;
-    text(byId('npArtist'), meta.artist || (s.source ? 'Unknown artist' : 'Open a file to start'));
+    text(
+      byId('npArtist'),
+      live
+        ? s.playing
+          ? `Listening for ${s.timeL}`
+          : `Paused at ${s.timeL}`
+        : meta.artist || (s.source ? 'Unknown artist' : 'Open a file to start'),
+    );
+    byId('np').hidden = !(stage || (s.source && s.layout === 'desktop' && !cover) || (input && live));
+    byId('art').hidden = live;
+    byId('npTile').hidden = !live;
     text(
       byId('npAlbum'),
       meta.album || meta.year
@@ -350,7 +418,12 @@ export class Shell {
     text(byId('timeR'), s.timeR);
     const isFile = s.source === 'file';
     byId('scrubWrap').hidden = !isFile;
-    byId('npFill').hidden = isFile;
+    byId('npMeter').hidden = !live;
+    // Live input has nothing to skip or seek: the bar offers Stop, plus Play again if it was paused.
+    for (const id of ['btnShuffle', 'btnPrev', 'btnNext', 'btnRepeat']) byId(id).hidden = live;
+    btnPlay.hidden = live && s.playing;
+    byId('timeL').hidden = byId('timeR').hidden = live;
+    byId('btnStopLive').hidden = !live;
     if (isFile) {
       const scrub = byId<HTMLInputElement>('scrub');
       scrub.max = String(s.scrubMax);
@@ -361,15 +434,15 @@ export class Shell {
     }
     // One clip button: at the drop when the song has one, plus a plain record button beside it.
     const drop = isFile && !!this.analysis?.drops.length;
-    byId('btnClip').hidden = !isFile;
+    byId('btnClip').hidden = !s.source;
     byId('btnClip').classList.toggle('is-small', drop);
     byId('btnClipDrop').hidden = !drop;
     attr(byId('clipAudio'), 'aria-checked', String(!s.visualsOnly));
-    this.renderClip(s);
+    this.renderClip(s, prev);
     this.updateMediaSession(s, prev);
 
     // Mix
-    const mixOpen = s.mix && s.screen === 'live';
+    const mixOpen = s.mix && stage;
     byId('mix').hidden = !mixOpen;
     root.classList.toggle('is-mix', mixOpen);
     attr(byId('btnMix'), 'aria-expanded', String(mixOpen));
@@ -381,7 +454,7 @@ export class Shell {
       attr(b, 'aria-checked', String(isOn));
       b.tabIndex = isOn ? 0 : -1;
     });
-    attr(byId('btnAuto'), 'aria-checked', String(s.auto));
+    for (const b of [byId('btnAuto'), ...all(document, '[data-auto]')]) attr(b, 'aria-checked', String(s.auto));
     text(byId('lookName'), s.auto ? `Auto: ${D.name}` : D.name);
     attr(byId('btnCalm'), 'aria-checked', String(s.reduce));
     const crew = byId<HTMLButtonElement>('btnCrew');
@@ -397,7 +470,10 @@ export class Shell {
     const delay = this.app.syncDelay();
     const auto = s.syncMs === null;
     for (const el of all(document, '[data-sync-val]'))
-      text(el, `${auto && el.closest('.drawer') ? 'Auto ' : ''}${delay} ms`);
+      text(el, `${auto && el.closest('.settings') ? 'Auto · ' : ''}${delay} ms`);
+    const sync = byId<HTMLInputElement>('syncRange');
+    if (document.activeElement !== sync || auto) sync.value = String(delay);
+    sync.style.setProperty('--at', `${(delay / MAX_DELAY_MS) * 100}%`);
     for (const b of all<HTMLButtonElement>(document, '[data-sync-auto]')) {
       if (b.classList.contains('switch')) attr(b, 'aria-checked', String(auto));
       else {
@@ -406,14 +482,17 @@ export class Shell {
       }
     }
 
-    // Drawer
-    const drawer = byId('drawer');
-    const wasOpen = !drawer.hidden;
-    drawer.hidden = !s.drawer;
-    if (s.drawer && !wasOpen) {
+    // Settings
+    const page = byId('settings');
+    const wasOpen = !page.hidden;
+    page.hidden = !settings;
+    if (settings && !wasOpen) {
+      // Crossfade and auto-mix live with the queue, so the page needs that module.
+      void this.loadLib();
+      page.scrollTop = 0;
       this.rememberFocus();
-      byId('drawerTitle').focus();
-    } else if (!s.drawer && wasOpen) this.restoreFocus();
+      byId('settingsTitle').focus({ preventScroll: true });
+    } else if (!settings && wasOpen) this.restoreFocus();
     for (const [key, sw] of this.fxSwitches) attr(sw, 'aria-checked', String(s.fx[key]));
     for (const { group, value, el } of this.segButtons) {
       const cur =
@@ -435,10 +514,7 @@ export class Shell {
         String(s[b.dataset.toggle as 'autoHide' | 'shortcuts' | 'lyricsOnline' | 'aiMood' | 'coverColours']),
       );
     const budget = s.strict ? 1 : 3;
-    all(byId('flashMeter'), 'i').forEach(
-      (cell, i) => (cell.className = i < budget ? (i < s.flashes ? 'is-on' : '') : 'is-na'),
-    );
-    text(byId('flashText'), `${s.flashes} / ${budget}`);
+    text(byId('flashText'), `${s.flashes} of ${budget}`);
     text(byId('clampText'), `Safety clamps so far: ${s.clamps}`);
     text(byId('scaleText'), `Render scale ${s.scale.toFixed(2)}×`);
 
@@ -481,6 +557,10 @@ export class Shell {
     this.app.dockShare = this.np.offsetHeight ? Math.max(tabs, share(top)) : tabs;
     this.root.style.setProperty('--dock', `${Math.round(H * this.app.dockShare)}px`);
     this.app.tabShare = tabs;
+    // Messages stand on whichever player is showing.
+    const mini = byId('mini');
+    const over = mini.offsetHeight ? share(mini.getBoundingClientRect().top) : this.app.dockShare;
+    this.root.style.setProperty('--player', `${Math.round(H * over)}px`);
   }
 
   private rememberFocus(): void {
@@ -495,12 +575,17 @@ export class Shell {
   }
 
   /** Keep Tab inside the open dialog. */
-  private trapFocus(e: KeyboardEvent): void {
-    const items = all<HTMLElement>(byId('card'), 'button, [href], input, [tabindex]:not([tabindex="-1"])');
+  private trapFocus(e: KeyboardEvent, box: HTMLElement): void {
+    const items = all<HTMLElement>(box, 'button, [href], input, [tabindex]:not([tabindex="-1"])').filter(
+      (el) => el.offsetParent !== null && !(el as HTMLButtonElement).disabled,
+    );
     if (!items.length) return;
     const first = items[0];
     const last = items[items.length - 1];
-    if (e.shiftKey && (document.activeElement === first || !byId('card').contains(document.activeElement))) {
+    if (!box.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    } else if (e.shiftKey && document.activeElement === first) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -509,40 +594,85 @@ export class Shell {
     }
   }
 
+  /** Load the queue and playback module once; the library screen and Settings both need it. */
+  private loadLib(): Promise<void> {
+    this.libLoading ??= this.connectLib().catch((err: unknown) => {
+      this.libLoading = null;
+      console.error(err);
+    });
+    return this.libLoading;
+  }
+
+  private async connectLib(): Promise<void> {
+    const app = this.app;
+    const lib = await import('../library/store');
+    this.lib = lib;
+    lib.setNotify((msg) => app.toast(msg));
+    lib.setTransport({
+      play: (file, deck, crossfadeSec, startSec, meta, focus, transition) =>
+        app.playTrackFile(file, deck, crossfadeSec, startSec, meta, focus, transition),
+      seek: (s) => app.seek(s),
+      position: () => app.playbackTime(),
+      duration: () => app.playbackDuration(),
+      setGain: (db) => app.setPlaybackGain(db),
+    });
+    app.queueHooks = {
+      ended: () => lib.onQueueEnded(),
+      external: () => lib.onExternalPlay(),
+      started: () => this.useAnalysis(),
+      mood: (id, mood, ai) => lib.noteMood(id, mood, ai),
+    };
+    lib.subscribePlayback(() => this.renderTransport());
+    lib.nowPlayingAnalysis.subscribe(() => this.useAnalysis());
+    this.renderTransport();
+    this.render(app.state, app.state);
+  }
+
+  /**
+   * Feed the playing song's analysis to the stage script (null until it's analysed), and refresh the
+   * energy-curve seek bar and chips. The queue is restored on load, so it can point at a song that is not
+   * the one on the stage (an opened file, live input): that analysis must not drive the picture.
+   */
+  private useAnalysis(): void {
+    const lib = this.lib;
+    if (!lib) return;
+    const mine = this.app.deckId !== null && this.app.deckId === lib.nowPlayingId.value;
+    this.analysis = mine ? lib.nowPlayingAnalysis.value : null;
+    this.app.setAnalysis(this.analysis);
+    this.renderChips(this.app.state);
+    this.drawScrubViz(this.app.state);
+  }
+
   /** Code-split the library screen: its Preact + music-metadata chunk loads only on first open. */
   private async ensureLibrary(): Promise<void> {
     if (this.libMounted) return;
     this.libMounted = true;
     try {
-      const app = this.app;
-      const lib = await import('../library/store');
-      this.lib = lib;
-      lib.setBridge({ close: () => app.set({ screen: app.state.source ? 'live' : 'cover' }) });
-      lib.setTransport({
-        play: (file, deck, crossfadeSec, startSec, meta, focus, transition) =>
-          app.playTrackFile(file, deck, crossfadeSec, startSec, meta, focus, transition),
-        seek: (s) => app.seek(s),
-        position: () => app.playbackTime(),
-        duration: () => app.playbackDuration(),
-        setGain: (db) => app.setPlaybackGain(db),
-      });
-      app.queueHooks = { ended: () => lib.onQueueEnded(), external: () => lib.onExternalPlay() };
-      lib.subscribePlayback(() => this.renderTransport());
-      // Feed the playing track's analysis to the stage script (null until it's analysed), and refresh
-      // the energy-curve seek bar + info chips when it lands.
-      lib.nowPlayingAnalysis.subscribe((a) => {
-        app.setAnalysis(a);
-        this.analysis = a;
-        const s = app.state;
-        this.renderChips(s);
-        this.drawScrubViz(s);
-      });
+      await this.loadLib();
+      if (!this.lib) throw new Error('The library module did not load');
       const { mountLibrary } = await import('../library/mount');
       mountLibrary(byId('library-root'));
-      this.renderTransport();
     } catch (err) {
       this.libMounted = false;
       console.error(err);
+    }
+  }
+
+  // ---------------------------------------------------------------- live input page
+
+  private renderInput(s: AppState, open: boolean): void {
+    byId('input').hidden = !open;
+    if (!open) return;
+    const rows = [
+      ['mic', 'srcMic', 'btnMic', 'srcMicNote', 'Point it at a speaker, or sing.', 'Use mic'],
+      ['tab', 'srcTab', 'btnTab', 'srcTabNote', 'Play music in another browser tab and share its sound.', 'Choose tab'],
+    ] as const;
+    for (const [kind, card, button, note, idle, start] of rows) {
+      const on = s.source === kind;
+      byId(card).classList.toggle('is-on', on);
+      text(byId(button), on ? 'Stop' : s.requesting === kind ? 'Waiting…' : start);
+      if (kind === 'tab' && !this.tabOk) continue;
+      text(byId(note), on ? `${idle} ${s.playing ? 'Listening now.' : 'Paused.'}` : idle);
     }
   }
 
@@ -550,18 +680,23 @@ export class Shell {
 
   private miniCtx: CanvasRenderingContext2D | null = null;
 
-  /** Reflect the current screen onto the nav, and show the mini player on every screen but Now Playing. */
+  /** Reflect the current page onto the nav, and show the mini player on small screens away from the stage. */
   private renderNav(s: AppState, prev: AppState | null): void {
-    attr(byId('navNow'), 'aria-pressed', String(s.screen === 'live'));
-    attr(byId('navLibrary'), 'aria-pressed', String(s.screen === 'library'));
-    attr(byId('navLive'), 'aria-pressed', String(s.screen === 'cover'));
+    attr(byId('navNow'), 'aria-pressed', String(onStage(s)));
+    attr(byId('navLibrary'), 'aria-pressed', String(s.screen === 'library' && !s.settings));
+    attr(byId('navLive'), 'aria-pressed', String(s.screen === 'input' && !s.settings));
+    attr(byId('navSettings'), 'aria-pressed', String(s.settings));
 
+    // Phones and tablets get the small player on the other pages; desktop keeps the full bar there.
     const mini = byId('mini');
-    const show = !!s.source && s.screen === 'library';
+    const listening = s.source === 'mic' || s.source === 'tab';
+    const elsewhere = s.settings || s.screen === 'library' || (s.screen === 'input' && !listening);
+    const show = !!s.source && s.layout !== 'desktop' && elsewhere;
     mini.hidden = !show;
     if (!show) return;
     text(byId('miniTitle'), s.title || 'No track');
-    text(byId('miniArtist'), s.meta.artist || '');
+    text(byId('miniArtist'), listening ? `Listening for ${s.timeL}` : s.meta.artist || '');
+    byId('miniNext').hidden = listening;
     attr(byId('miniPlay'), 'aria-label', s.playing ? 'Pause' : 'Play');
     attr(byId('miniPlayIcon'), 'd', s.playing ? ICONS.pause : ICONS.play);
     byId('miniFill').style.width = Math.round((s.scrub / Math.max(1, s.scrubMax)) * 100) + '%';
@@ -613,27 +748,127 @@ export class Shell {
     });
   }
 
-  /** The clip overlay: 3-2-1 countdown + fill ring while recording, then the preview + share/save. */
-  private renderClip(s: AppState): void {
-    const phase = s.clip.phase;
-    byId('clip').hidden = phase === 'idle';
-    if (phase === 'idle') return;
+  /** The recording screen (the clip itself, what is left of it, its shape and sound), then the finished clip. */
+  private renderClip(s: AppState, prev: AppState | null): void {
+    const { phase, seconds, progress, aspect, drop, sound } = s.clip;
+    const was = prev?.clip.phase ?? 'idle';
+    const box = byId('clip');
     const recording = phase === 'countdown' || phase === 'recording';
-    byId('clipRec').hidden = !recording;
-    byId('clipPreview').hidden = phase !== 'preview';
-    if (recording) {
-      const c = 2 * Math.PI * 54;
-      const arc = byId('clipArc'); // SVG <circle>; HTMLElement.style covers the stroke-dash props
-      const fill = phase === 'recording' ? s.clip.progress : 0;
-      arc.style.strokeDasharray = String(c);
-      arc.style.strokeDashoffset = String(c * (1 - fill));
-      text(byId('clipCount'), phase === 'countdown' ? String(Math.max(1, Math.ceil(s.clip.progress * 3))) : '');
-      text(byId('clipHint'), phase === 'countdown' ? 'Get ready…' : 'Recording…');
-    } else {
-      const video = byId<HTMLVideoElement>('clipVideo');
-      if (s.clip.url && video.src !== s.clip.url) video.src = s.clip.url;
-      text(byId('clipNote'), s.clip.webm ? 'WebM — may not post to some apps' : '');
+    box.hidden = !recording && phase !== 'preview';
+    if (box.hidden) {
+      if (was !== 'idle' && was !== 'error') this.closeClip();
+      return;
     }
+    const live = s.source !== 'file';
+    byId('clipRec').hidden = !recording;
+    byId('clipPreview').hidden = recording;
+    if (recording) {
+      const counting = phase === 'countdown';
+      const view = this.app.clipView;
+      const holder = byId('clipView');
+      if (view && view.parentElement !== holder) {
+        holder.querySelector('canvas')?.remove();
+        view.setAttribute('role', 'img');
+        view.setAttribute('aria-label', 'The clip being recorded');
+        holder.prepend(view);
+      }
+      holder.dataset.shape = aspect === '1:1' ? 'square' : 'tall';
+      text(byId('clipTitle'), drop ? 'Clip the drop' : 'Record a clip');
+      attr(byId('clipTall'), 'aria-pressed', String(aspect === '9:16'));
+      attr(byId('clipSquare'), 'aria-pressed', String(aspect === '1:1'));
+      const sw = byId<HTMLButtonElement>('clipSound');
+      sw.disabled = live;
+      attr(sw, 'aria-checked', String(sound));
+      text(byId('clipSoundNote'), live ? 'Live sound is never recorded, so this clip is picture only.' : '');
+      byId('clipBadge').classList.toggle('is-on', !counting);
+      text(byId('clipBadgeText'), counting ? 'Get ready' : 'Recording');
+      const c = 2 * Math.PI * 52;
+      const arc = byId('clipArc'); // SVG <circle>; HTMLElement.style covers the stroke-dash props
+      arc.style.strokeDasharray = String(c);
+      arc.style.strokeDashoffset = String(c * (counting ? 1 : progress));
+      const left = Math.max(1, Math.ceil(counting ? progress * 3 : seconds * (1 - progress)));
+      text(byId('clipCount'), String(left));
+      text(byId('clipHint'), counting ? 'Starting' : `${left === 1 ? 'second' : 'seconds'} left of ${seconds}`);
+      text(byId('clipWhy'), drop ? 'The clip starts just before the drop, so it lands in the first few seconds.' : '');
+      text(byId('clipStopText'), counting ? 'Cancel' : 'Stop');
+      if (was === 'idle' || was === 'error') {
+        if (!this.remaking) this.rememberFocus();
+        text(byId('clipLive'), `Recording a ${seconds} second clip`);
+        if (!box.contains(document.activeElement)) byId('clipStop').focus();
+      }
+    } else if (was !== 'preview') {
+      const video = byId<HTMLVideoElement>('clipVideo');
+      if (s.clip.url) video.src = s.clip.url;
+      video.muted = !sound;
+      byId('clipFrame').dataset.shape = aspect === '1:1' ? 'square' : 'tall';
+      byId<HTMLInputElement>('clipSeek').max = String(seconds);
+      this.renderClipClock();
+      const kind = `${aspect === '1:1' ? 'square' : 'vertical'} ${s.clip.webm ? 'WebM' : 'MP4'}`;
+      byId('clipNote').replaceChildren(
+        `Your ${seconds}-second clip of `,
+        h('b', {}, s.title || 'BEAT LAB'),
+        ` is ready. It is a ${kind}, ${s.clip.w} × ${s.clip.h}, ${sound ? 'with sound' : 'without sound'}.`,
+        s.clip.webm ? ' Some apps only take MP4.' : '',
+      );
+      text(byId('clipLive'), 'Your clip is ready');
+      byId('clipShare').focus();
+    }
+  }
+
+  /** The clip is being restarted by one of its own buttons, so focus stays where it is. */
+  private remaking = false;
+  /** Playing the clip pauses the song under it; leaving starts the song again. */
+  private pausedForClip = false;
+
+  private closeClip(): void {
+    const video = byId<HTMLVideoElement>('clipVideo');
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    byId('clipView').querySelector('canvas')?.remove();
+    const s = this.app.state;
+    if (this.pausedForClip && s.source && !s.playing) this.app.togglePlay();
+    this.pausedForClip = false;
+    if (!this.remaking) this.restoreFocus();
+  }
+
+  private bindClipPlayer(): void {
+    const app = this.app;
+    const video = byId<HTMLVideoElement>('clipVideo');
+    const seek = byId<HTMLInputElement>('clipSeek');
+    byId('clipPlay').addEventListener('click', () => {
+      if (!video.paused) {
+        video.pause();
+        return;
+      }
+      if (app.state.playing && app.state.clip.sound) {
+        app.togglePlay();
+        this.pausedForClip = true;
+      }
+      void video.play().catch(() => app.toast("Couldn't play the clip here", 'warn'));
+    });
+    // Recorded WebM files don't say how long they are, and can't be seeked until the browser has looked.
+    video.addEventListener('loadedmetadata', () => {
+      if (Number.isFinite(video.duration)) return;
+      video.addEventListener('durationchange', () => (video.currentTime = 0), { once: true });
+      video.currentTime = 1e7;
+    });
+    seek.addEventListener('input', () => (video.currentTime = Number(seek.value)));
+    for (const ev of ['timeupdate', 'play', 'pause', 'ended', 'seeked'] as const)
+      video.addEventListener(ev, () => this.renderClipClock());
+  }
+
+  private renderClipClock(): void {
+    const video = byId<HTMLVideoElement>('clipVideo');
+    const seek = byId<HTMLInputElement>('clipSeek');
+    const total = Number(seek.max);
+    const at = Math.min(total, video.currentTime);
+    seek.value = String(at);
+    seek.style.setProperty('--at', `${(at / Math.max(1, total)) * 100}%`);
+    const mmss = (sec: number): string => formatTime(sec).replace(/^0/, '');
+    text(byId('clipClock'), `${mmss(at)} / ${mmss(total)}`);
+    attr(byId('clipPlay'), 'aria-label', video.paused ? 'Play clip' : 'Pause clip');
+    attr(byId('clipPlayIcon'), 'd', video.paused ? ICONS.play : ICONS.pause);
   }
 
   /** Mirror the current track onto the OS media UI: metadata, play/pause state and the scrubber. */
@@ -697,7 +932,10 @@ export class Shell {
     const repeat = byId('btnRepeat');
     attr(repeat, 'aria-pressed', String(q.repeat !== 'off'));
     attr(repeat, 'data-mode', q.repeat);
-    for (const el of all(document, '[data-cross-val]')) text(el, `${this.crossSec}s`);
+    for (const el of all(document, '[data-cross-val]')) text(el, this.crossSec ? `${this.crossSec} s` : 'Off');
+    const cross = byId<HTMLInputElement>('crossRange');
+    cross.value = String(this.crossSec);
+    cross.style.setProperty('--at', `${(this.crossSec / Number(cross.max)) * 100}%`);
     attr(byId('autoMix'), 'aria-checked', String(lib.autoMix.value));
   }
 
@@ -720,6 +958,8 @@ export class Shell {
     const els = chips.map(([label, cls]) => h('span', { class: 'chip-s ' + cls }, label));
     byId('npChips').replaceChildren(...els);
     text(byId('npMood'), s.mood ? MOODS[s.mood].label : s.source ? 'Reading' : '—');
+    if (s.mood) els[0].dataset.mood = s.mood;
+    byId('npMood').dataset.mood = s.mood ?? '';
     text(byId('npBpm'), s.bpm ? `${s.bpm} BPM` : '– BPM');
     this.orbShowing = reading;
     if (reading) {
@@ -801,10 +1041,36 @@ export class Shell {
   /** Per-frame: the cover art bumps on the kick. */
   private frame(a: Analysis): void {
     this.np.style.setProperty('--kick', this.app.state.reduce ? '0' : Math.min(1, a.f.pulse).toFixed(3));
+    if (!byId('npMeter').hidden && this.np.offsetParent) this.drawMeter(a.f.db);
     // Drive the chip globe off this same callback — no second animation loop.
     if (this.orbShowing) {
       const s = this.app.state;
       this.orb.draw(performance.now(), s.playing ? a.bars : null, this.orbColor, s.reduce);
+    }
+  }
+
+  private level = 0;
+
+  /** The live input's level: 26 blocks, the last few red. */
+  private drawMeter(db: number): void {
+    const canvas = byId<HTMLCanvasElement>('npMeter');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(8, Math.round(canvas.clientWidth * dpr));
+    const H = Math.max(8, Math.round(canvas.clientHeight * dpr));
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    const to = this.app.state.playing ? Math.max(0, Math.min(1, (db + 60) / 57)) : 0;
+    this.level = to > this.level ? to : this.level + (to - this.level) * 0.12;
+    const n = 26;
+    const on = Math.round(this.level * n);
+    c.clearRect(0, 0, W, H);
+    for (let i = 0; i < n; i++) {
+      c.fillStyle = i < on ? (i >= 22 ? '#FF3B2F' : '#0B0A10') : 'rgba(11, 10, 16, 0.3)';
+      c.fillRect((i / n) * W, 0, (W / n) * 0.68, H);
     }
   }
 

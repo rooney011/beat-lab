@@ -11,7 +11,7 @@ const fixture = (p: string): string => fileURLToPath(new URL(`../fixtures/${p}`,
 test('the seek bar becomes the energy curve once the track is analysed', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'covered on desktop');
   await page.goto('/?debug');
-  await page.locator('#coverLibrary').click();
+  await page.locator('#navLibrary').click();
   await expect(page.locator('[data-testid="library"]')).toBeVisible();
 
   await page.locator('.lib-import input[type="file"]').setInputFiles([fixture('audio/hype-128.flac')]);

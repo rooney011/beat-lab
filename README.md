@@ -6,9 +6,13 @@ BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add 
 
 ![The stage in Static Bloom](docs/stage-static-bloom.jpg)
 
-| Cover                    | Pressline                              | Phone                    |
-| ------------------------ | -------------------------------------- | ------------------------ |
-| ![Cover](docs/cover.jpg) | ![Pressline](docs/stage-pressline.jpg) | ![Phone](docs/phone.jpg) |
+| Cover                    | Library                      | Phone                    |
+| ------------------------ | ---------------------------- | ------------------------ |
+| ![Cover](docs/cover.jpg) | ![Library](docs/library.jpg) | ![Phone](docs/phone.jpg) |
+
+| Band mode                   | Pressline                              |
+| --------------------------- | -------------------------------------- |
+| ![Band mode](docs/band.jpg) | ![Pressline](docs/stage-pressline.jpg) |
 
 > New here for an interview or a walkthrough? Read **[docs/CASE-STUDY.md](docs/CASE-STUDY.md)** — it explains the hard problems, the architecture and the decisions behind them.
 
@@ -16,10 +20,10 @@ BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add 
 
 ### The player
 
-- **Your library, stored once.** Link a folder (Chrome/Edge) or import files anywhere; tracks and covers persist in **IndexedDB**, imported audio in the **Origin Private File System**. Tags, cover art and ReplayGain are read with `music-metadata`; covers are deduplicated by image hash and thumbnailed. Browse by album, artist, song or playlist, and search (accent-folded, in-memory).
-- **A real queue.** Shuffle (Fisher–Yates with history, so Previous walks back what actually played), repeat off/all/one, and a two-deck engine that streams from disk and crossfades between tracks. The queue and position survive a reload.
+- **Your library, stored once.** Link a folder (Chrome/Edge) or import files anywhere; tracks and covers persist in **IndexedDB**, imported audio in the **Origin Private File System**. Tags, cover art and ReplayGain are read with `music-metadata`; covers are deduplicated by image hash and thumbnailed. Browse by album, artist or song, and search (accent-folded, in-memory). Every song shows its mood, BPM, key and energy, and an album's page takes its colours from the cover.
+- **A real queue.** Shuffle (Fisher–Yates with history, so Previous walks back what actually played), repeat off/all/one, and a two-deck engine that streams from disk and crossfades between tracks. Add songs with one press, then drag them (or use the arrow keys) into order. The queue and position survive a reload.
 - **Loudness levelling** to −14 LUFS: ReplayGain tags when present, otherwise a BS.1770 meter measures each track in the background. A limiter guards the ceiling.
-- **Feels like an app.** Lock-screen and media-key controls (Media Session), an installable PWA that opens offline (service worker), a responsive shell (desktop top bar / phone bottom-tabs) with a mini player, and virtualised lists that scroll 10,000 songs at 60 fps.
+- **Feels like an app.** Lock-screen and media-key controls (Media Session), an installable PWA that opens offline (service worker), a responsive shell (desktop top bar / phone bottom-tabs) with the player along on every page, and virtualised lists that scroll 10,000 songs at 60 fps.
 
 ### The visualizer
 
@@ -31,13 +35,13 @@ BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add 
 
 ### See the drop coming
 
-- **Every track is analysed once, in the background** (a throttled queue that pauses when the tab is hidden): beat grid, downbeats, a per-beat energy curve, sections (intro/verse/build/drop/breakdown/outro), **drops**, musical **key**, and loudness — all from one decode, by deterministic in-browser DSP.
+- **Every track is analysed once, in the background** (a throttled queue that pauses when the tab is hidden): beat grid, downbeats, a per-beat energy curve, sections (intro/verse/build/drop/breakdown/outro), **drops**, musical **key**, a first **mood** estimate, and loudness — all from one decode, by deterministic in-browser DSP.
 - **The stage plays from that script.** With a latency-compensated song clock it holds the ladder through a build, counts the bar in ("WAIT FOR IT… 3… 2… 1"), and **hard-cuts to Static Bloom on the exact beat of the drop** — instead of reacting a frame late.
 - **The seek bar is the energy curve**, with section ticks and drop starbursts, plus BPM / key / "Drop at 1:12".
 
 ### Share a clip
 
-- One tap records **~15 s of Now Playing as a portrait video with its audio** — a bespoke 9:16 render (second stage), 3-2-1 countdown, a filling ring, then a preview to **Share** (`navigator.share`) or save. **"Clip the drop"** starts 5 s before the drop. A "visuals only" option and a one-line copyright note; recording always uses the strict flash budget.
+- One tap records **~15 s of Now Playing as a portrait video with its audio** — a bespoke 9:16 render (second stage), 3-2-1 countdown, a filling ring, then a preview to **Share** (`navigator.share`) or save. **"Clip the drop"** starts 5 s before the drop. The recording screen switches between 9:16 and square and turns the sound on or off. Clips of live input are picture only. Recording always uses the strict flash budget.
 
 ### Auto-mix
 
@@ -63,7 +67,7 @@ flowchart LR
     SY --> R["Stage<br/>layers → camera → panels → safety"]
   end
   subgraph bg[Background · once per track]
-    DEC["decode → mono 22.05 kHz"] --> W["analysis worker<br/>FFT · onsets · tempo · beats<br/>sections · drops · key · loudness"]
+    DEC["decode → mono 22.05 kHz"] --> W["analysis worker<br/>FFT · onsets · tempo · beats<br/>sections · drops · key · mood · loudness"]
     W --> DB[("IndexedDB<br/>TrackAnalysis")]
   end
   DB -.->|drives| SC
@@ -81,7 +85,7 @@ src/
   audio/               AudioEngine, two-deck PlaybackEngine (crossfade + beat-match), sources
   analysis/            live features, mood, sync, dimension ladder, script director,
                        transition planner (mix), phase-lock, ordering, metrics
-    extract/           offline DSP: fft, spectral (chroma/MFCC), rhythm, structure, key
+    extract/           offline DSP: fft, spectral (chroma/MFCC), rhythm, structure, key, feel (mood)
   library/             IndexedDB, OPFS/files, scan, meta, thumbs, queue, store (signals),
                        loudness (BS.1770), analysis runner, Preact UI
   clip/                clip recorder (studio) + format helpers

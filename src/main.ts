@@ -1,5 +1,7 @@
 import './styles/fonts.css';
 import './styles/app.css';
+import './styles/pages.css';
+import './styles/library.css';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './app';
 import { Shell } from './ui/shell';

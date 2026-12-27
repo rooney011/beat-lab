@@ -103,7 +103,21 @@ export function removeAt(q: QueueState, at: number): QueueState {
   let index = q.index;
   if (at < q.index) index -= 1;
   else if (at === q.index) index = order.length ? Math.min(index, order.length - 1) : -1;
-  return { ...q, order, index };
+  return { ...q, order, index, history: q.history.filter((id) => id !== q.order[at]) };
+}
+
+/** Add to the end, at most once: a song that already played moves to the end instead of repeating. */
+export function enqueue(q: QueueState, id: string): QueueState {
+  const at = q.order.indexOf(id);
+  if (at === q.index && at >= 0) return q; // playing now
+  if (at > q.index) return q; // already coming up
+  return addToQueue(at >= 0 ? removeAt(q, at) : q, id);
+}
+
+/** Empty the queue around the current track, which keeps playing. */
+export function clearAround(q: QueueState): QueueState {
+  const id = currentId(q);
+  return { ...q, order: id ? [id] : [], index: id ? 0 : -1, history: id ? [id] : [] };
 }
 
 /** Drag-to-reorder: move the item at `from` to `to`, keeping the current track current. */

@@ -58,7 +58,7 @@ export default defineConfig({
       },
       workbox: {
         clientsClaim: true,
-        globPatterns: ['**/*.{js,css,html,svg,woff,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,webp,woff,woff2}'],
         globIgnores: ['workers/**', '**/og.jpg'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/workers\//, /^\/models\//],

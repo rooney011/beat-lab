@@ -23,7 +23,8 @@ export default defineConfig({
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
+  // A press that can't land should say so quickly instead of using up the whole test's time.
+  use: { baseURL: 'http://localhost:4173', actionTimeout: 15_000, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...chrome, viewport: { width: 1440, height: 900 } } },
     {

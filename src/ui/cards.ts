@@ -90,7 +90,7 @@ export const CARDS: Record<CardId, CardDef> = {
   },
 };
 
-const SHORTCUTS: [string, string][] = [
+export const SHORTCUTS: [string, string][] = [
   ['Space', 'Play / pause'],
   ['V', 'Visuals or Band'],
   ['1 – 4', 'Pick a look (turns Auto off)'],
@@ -100,10 +100,9 @@ const SHORTCUTS: [string, string][] = [
   ['← →', 'Seek 5 s (files)'],
   ['L / C', 'Lyrics / ink crew on or off'],
   ['O M T', 'Open file, mic, tab'],
-  ['H', 'Clean stage'],
-  ['F', 'Fullscreen'],
+  ['H / F', 'Clean stage, fullscreen'],
   ['S', 'Settings'],
-  ['Esc', 'Close dialog or drawer'],
+  ['Esc', 'Close or go back'],
 ];
 
 /** Fill the shared dialog with one card's content. */

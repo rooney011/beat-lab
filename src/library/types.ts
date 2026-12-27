@@ -34,6 +34,15 @@ export interface Track {
   replayGain?: { track?: number; album?: number; trackPeak?: number; albumPeak?: number };
   /** Measured BS.1770 integrated loudness + sample peak, filled in by the background meter. */
   loudness?: { lufs: number; peak: number };
+  /** Tempo, key and energy (0..1) from the background analysis, kept here so lists needn't read it all. */
+  bpm?: number;
+  /** e.g. "F minor". */
+  key?: string;
+  camelot?: string;
+  energy?: number;
+  mood?: MoodId;
+  /** Where the mood came from: heard while playing (model or quick read), or estimated from the analysis. */
+  moodBy?: 'ai' | 'quick' | 'guess';
   addedAt: number;
   lastPlayedAt?: number;
   playCount: number;
@@ -63,7 +72,7 @@ export interface LinkedFolder {
  * are filled in 2.2. Until then `beatConfidence` stays 0, and every consumer requires it to be at
  * least 0.5 before trusting the grid/script — so an unanalysed track falls back to reactive visuals.
  */
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2; // 2: songs get a mood
 
 export type SectionKind = 'intro' | 'verse' | 'build' | 'drop' | 'breakdown' | 'outro' | 'other';
 
@@ -89,7 +98,6 @@ export interface AnalysisMood {
   id: MoodId;
   arousal: number;
   valence: number;
-  confidence: number;
 }
 
 export interface AnalysisKey {
@@ -117,6 +125,7 @@ export interface TrackAnalysis {
   energy: Uint8Array;
   sections: AnalysisSection[];
   drops: AnalysisDrop[];
+  /** Read from the file itself (extract/feel.ts). Missing on records older than version 2. */
   mood?: AnalysisMood;
   key?: AnalysisKey;
   analysedAt: number;

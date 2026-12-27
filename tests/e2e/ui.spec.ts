@@ -17,6 +17,12 @@ function watchErrors(page: Page): string[] {
 }
 
 test.beforeEach(async ({ page }) => {
+  // The controls hide after 2.5 s without input, and on a slow machine that can fall between two presses.
+  // Low quality is where automatic quality ends up without a graphics chip; starting there keeps songs in time.
+  await page.addInitScript(() => {
+    const key = 'beat-lab:settings:v1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ autoHide: false, quality: 'low' }));
+  });
   // Keep the tests hermetic: answer lyrics lookups locally.
   await page.route('https://lrclib.net/**', (route) =>
     route.fulfill({
@@ -67,15 +73,15 @@ test('keyboard: dimensions, settings, shortcut sheet', async ({ page }, info) =>
   await page.keyboard.press('a');
   await expect(page.locator('#btnAuto')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('s');
-  await expect(page.locator('#drawer')).toBeVisible();
+  await expect(page.locator('#settings')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#drawer')).toBeHidden();
+  await expect(page.locator('#settings')).toBeHidden();
   await page.keyboard.press('?');
   await expect(page.getByRole('dialog')).toContainText('Shortcuts');
   await page.keyboard.press('Escape');
   await expect(page.locator('#scrim')).toBeHidden();
   await page.keyboard.press('.');
-  await expect(page.locator('.drawer [data-sync-val]')).toHaveText(/ms$/);
+  await expect(page.locator('.settings [data-sync-val]')).toHaveText(/ms$/);
   await expect.poll(() => read(page, 'a.state.syncMs')).not.toBeNull();
 });
 
@@ -118,8 +124,88 @@ test('settings survive a reload', async ({ page }) => {
   await expect.poll(() => read(page, '[a.state.reduce, a.state.fx.dancers]')).toEqual([true, false]);
 });
 
+test('the sliders on the Settings page are kept', async ({ page }) => {
+  await page.goto('/?debug');
+  await read(page, 'a.openSettings()');
+  await expect(page.locator('#settings')).toBeVisible();
+  // Crossfade off is a real choice, not "unset".
+  await page.locator('#crossRange').fill('0');
+  await expect(page.locator('[data-cross-val]')).toHaveText('Off');
+  await page.locator('#syncRange').fill('120');
+  await expect(page.locator('.settings [data-sync-val]')).toHaveText(/120 ms$/);
+  await page.locator('#autoMix').click();
+  const mixed = await page.locator('#autoMix').getAttribute('aria-checked');
+  await page.waitForTimeout(1800); // both savers wait for things to settle
+  await page.reload();
+  await read(page, 'a.openSettings()');
+  await expect(page.locator('#crossRange')).toHaveValue('0');
+  await expect(page.locator('#syncRange')).toHaveValue('120');
+  await expect(page.locator('#autoMix')).toHaveAttribute('aria-checked', mixed ?? '');
+});
+
+test('everything on the pages fits the width of the screen', async ({ page }) => {
+  await page.goto('/?debug');
+  // Artwork may run off the edge on purpose; words and controls may not.
+  const outside = (sel: string): Promise<string[]> =>
+    page.locator(sel).evaluate((root) =>
+      [...root.querySelectorAll('button, input, h2, h3, p, a')]
+        .filter((el) => el.checkVisibility() && !el.closest('.vh') && !el.matches('.vh'))
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1);
+        })
+        .map((el) => el.id || el.textContent || el.tagName),
+    );
+  expect(await outside('#cover')).toEqual([]);
+  await expect(page.locator('#cover')).toBeVisible();
+  for (const [open, sel] of [
+    ['a.openInput()', '#input'],
+    ['a.openSettings()', '#settings'],
+    ['a.openLibrary()', '#library-root'],
+  ]) {
+    await read(page, open);
+    await expect(page.locator(sel)).toBeVisible();
+    if (sel === '#library-root') await expect(page.locator('.lib-empty')).toBeVisible();
+    expect(await outside(sel), sel).toEqual([]);
+  }
+  await page.locator('.lib-import input[type="file"]').setInputFiles(fixture('audio/grit-150.flac'));
+  await page.getByRole('tab', { name: 'Search' }).click();
+  await page.locator('#lib-search').fill('grit');
+  await expect(page.locator('.lib-row')).toHaveCount(1, { timeout: 30_000 });
+  expect(await outside('#library-root')).toEqual([]);
+});
+
+test('the cover, Live input and the empty library fit a short window without scrolling', async ({ page }, info) => {
+  await page.goto('/?debug');
+  // A 1366 × 768 laptop with the browser's bars showing, and a small phone.
+  await page.setViewportSize(
+    info.project.name === 'phone' ? { width: 390, height: 740 } : { width: 1365, height: 649 },
+  );
+  const over = (sel: string): Promise<number> => page.locator(sel).evaluate((el) => el.scrollHeight - el.clientHeight);
+  await expect(page.locator('#cover')).toBeVisible();
+  await expect.poll(() => over('#cover'), { message: 'cover' }).toBeLessThanOrEqual(0);
+  await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
+  await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
+  // With the player showing there is less room still.
+  await read(page, 'a.openInput()');
+  await expect.poll(() => over('#input'), { message: 'live input' }).toBeLessThanOrEqual(0);
+  if (info.project.name === 'phone') return; // the empty library stacks there, and scrolls
+  await read(page, 'a.openLibrary()');
+  await expect(page.locator('.lib-empty')).toBeVisible();
+  await expect.poll(() => over('#library-root'), { message: 'library' }).toBeLessThanOrEqual(0);
+});
+
 test('microphone input (fake device)', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'covered on desktop');
+  // Keep hold of the microphone the app is given, to see that it lets go of it.
+  await page.addInitScript(() => {
+    const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      const stream = await open(c);
+      (window as unknown as { heardTrack: MediaStreamTrack }).heardTrack = stream.getAudioTracks()[0];
+      return stream;
+    };
+  });
   await page.goto('/?debug');
   await page.getByRole('button', { name: 'Use mic' }).click();
   await expect(page.getByRole('dialog')).toContainText('Let it hear the room');
@@ -127,7 +213,20 @@ test('microphone input (fake device)', async ({ page }, info) => {
   await expect
     .poll(() => read(page, '[a.state.source, a.state.playing, a.state.screen]'))
     .toEqual(['mic', true, 'live']);
-  await expect(page.locator('#npTitle')).toHaveText('Microphone');
+  await expect(page.locator('#npTitle')).toHaveText('Live from the mic');
+
+  // The Live page shows what is on, and stopping there lets go of the microphone.
+  await page.locator('#navLive').click();
+  await expect(page.locator('#srcMic')).toHaveClass(/is-on/);
+  await expect(page.locator('#btnMic')).toHaveText('Stop');
+  await expect(page.locator('#npMeter')).toBeVisible();
+  await page.locator('#btnMic').click();
+  await expect.poll(() => read(page, 'a.state.source')).toBeNull();
+  await expect(page.locator('#btnMic')).toHaveText('Use mic');
+  await expect(page.locator('#np')).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { heardTrack: MediaStreamTrack }).heardTrack.readyState)).toBe(
+    'ended',
+  );
 });
 
 test('phone: the Tab source is shown but unavailable and opens the help card', async ({ page }, info) => {
@@ -140,7 +239,10 @@ test('phone: the Tab source is shown but unavailable and opens the help card', a
     } catch {}
   });
   await page.goto('/?debug');
-  const tab = page.locator('#coverTab');
+  // The phone cover keeps to three buttons; the sources have their own page.
+  await page.locator('#coverLibrary').tap();
+  await page.locator('#navLive').tap();
+  const tab = page.locator('#btnTab');
   await expect(tab).toBeVisible();
   await expect(tab).toHaveClass(/is-off/);
   await tab.tap();

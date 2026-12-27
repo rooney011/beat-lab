@@ -5,6 +5,7 @@
  */
 import { measureLoudness, type LoudnessResult } from '../../library/loudness';
 import type { AnalysisDrop, AnalysisKey, AnalysisSection } from '../../library/types';
+import { readFeel, type Feel } from './feel';
 import { detectKey } from './key';
 import { beatStrength, detectDownbeat, estimateTempo, onsetEnvelope, trackBeats } from './rhythm';
 import { computeSpectrogram } from './spectral';
@@ -19,6 +20,7 @@ export interface ExtractResult {
   sections: AnalysisSection[];
   drops: AnalysisDrop[];
   key?: AnalysisKey;
+  feel: Feel;
   loudness: LoudnessResult;
 }
 
@@ -35,5 +37,6 @@ export function analyseSignal(mono: Float32Array, sr: number): ExtractResult {
   const { sections, drops } = structure(spec, beats, energy, firstDownbeat);
   const key = detectKey(spec);
   const loudness = measureLoudness([mono], sr);
-  return { bpm: tempo.bpm, beatConfidence, beats, firstDownbeat, energy, sections, drops, key, loudness };
+  const feel = readFeel(mono, spec, onset, tempo.bpm);
+  return { bpm: tempo.bpm, beatConfidence, beats, firstDownbeat, energy, sections, drops, key, feel, loudness };
 }

@@ -13,6 +13,7 @@
 import { analyseSignal } from '../analysis/extract';
 import type { AnalyseRequest, AnalysisWorkerOut } from '../analysis/analysis-worker';
 import type { ExtractResult } from '../analysis/extract';
+import { classifyMood } from '../analysis/mood';
 import { analysisWorklist } from '../analysis/queue';
 import { downsampleTo, toMono } from '../ai/resample';
 import { getAnalysisVersions } from './db';
@@ -149,6 +150,7 @@ export class AnalysisRunner {
         sections: result.sections,
         drops: result.drops,
         key: result.key,
+        mood: { id: classifyMood(result.feel.arousal, result.feel.valence), ...result.feel },
         analysedAt: Date.now(),
       };
       this.analysed.set(id, ANALYSIS_VERSION);

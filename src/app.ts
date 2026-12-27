@@ -29,6 +29,7 @@ import type {
   Analysis,
   AppState,
   CardId,
+  ClipUi,
   Features,
   FxFlags,
   Layout,
@@ -52,6 +53,22 @@ const MOOD_AV: Record<MoodId, [number, number]> = {
   brooding: [0.35, 0.2],
 };
 
+const NO_CLIP: ClipUi = {
+  phase: 'idle',
+  progress: 0,
+  url: null,
+  webm: false,
+  aspect: '9:16',
+  seconds: 15,
+  w: 0,
+  h: 0,
+  sound: true,
+  drop: false,
+};
+
+/** Is the stage (Now playing) what the viewer is looking at? */
+export const onStage = (s: AppState): boolean => s.screen === 'live' && !s.settings;
+
 export function initialState(): AppState {
   return {
     screen: 'cover',
@@ -61,7 +78,7 @@ export function initialState(): AppState {
     requesting: null,
     micDenied: false,
     card: null,
-    drawer: false,
+    settings: false,
     hud: false,
     dim: 2,
     auto: true,
@@ -102,7 +119,7 @@ export function initialState(): AppState {
     scale: 1,
     suspended: false,
     dragging: false,
-    clip: { phase: 'idle', progress: 0, url: null, webm: false },
+    clip: NO_CLIP,
     visualsOnly: false,
     ...sanitize(loadSettings()),
   };
@@ -157,7 +174,20 @@ export class App {
   private readonly strip: BandStrip;
   private playback: PlaybackEngine | null = null;
   /** Set by the library's playback controller to drive the queue on track-end and on file-open. */
-  queueHooks: { ended: () => boolean; external: () => void } | null = null;
+  queueHooks: {
+    ended: () => boolean;
+    external: () => void;
+    /** A song (or live input) just took over the stage. */
+    started: () => void;
+    /** What a library song reads as while it plays. */
+    mood: (id: string, mood: MoodId, ai: boolean) => void;
+  } | null = null;
+  /** Library id of the song on the stage; null for an opened file or live input. */
+  deckId: string | null = null;
+  /** Seconds of live input heard so far (pauses don't count). */
+  private heard = 0;
+  /** The clip being recorded: what to start again when its shape or sound is changed. */
+  private clipFrom: { seconds: number; dropAt: number | null } = { seconds: 15, dropAt: null };
   private live: LiveSource | null = null;
   private lyricsAbort: AbortController | null = null;
   private pendingLrc: File | null = null;
@@ -343,6 +373,7 @@ export class App {
   private beginRun(key: string, fromCover: boolean): void {
     const t = performance.now();
     this.songKey = key;
+    this.heard = 0;
     this.features.newSong();
     this.stats.beats = this.stats.strong = this.stats.snares = 0;
     this.mood.reset(key);
@@ -359,6 +390,7 @@ export class App {
     if (this.state.auto || this.state.screen === 'cover') this.director.reset(0, t);
     if (!fromCover && this.state.screen === 'cover') this.set({ screen: 'live' });
     this.lastInput = t;
+    this.queueHooks?.started();
   }
 
   /** Cover → stage transition: sparks burst, cover slides away, stage starts at Inkfall. */
@@ -379,7 +411,24 @@ export class App {
   /** Open the library screen (lazily mounted by the shell). */
   openLibrary(): void {
     this.poke();
-    this.set({ screen: 'library', drawer: false, card: null, clean: false });
+    this.set({ screen: 'library', settings: false, card: null, clean: false });
+  }
+
+  /** The Live input page: pick the mic or a tab, and see what is being heard. */
+  openInput(): void {
+    this.poke();
+    this.set({ screen: 'input', settings: false, card: null, clean: false });
+  }
+
+  openSettings(): void {
+    this.poke();
+    this.set({ settings: true, card: null, clean: false });
+  }
+
+  /** Now playing, or the cover when nothing has been picked yet. */
+  openStage(): void {
+    this.poke();
+    this.set({ screen: this.state.source ? 'live' : 'cover', settings: false, clean: false });
   }
 
   /** Transport entry for the library queue controller: play a resolved file on the deck engine. */
@@ -394,7 +443,7 @@ export class App {
   ): void {
     this.ensureAudio();
     // Only an explicit pick pulls you to Now Playing; an auto-advance must not yank you off the library.
-    if (focus) this.set({ screen: 'live' });
+    if (focus) this.set({ screen: 'live', settings: false });
     void this.loadFile(file, deck, crossfadeSec, startSec, meta, transition);
   }
 
@@ -417,38 +466,49 @@ export class App {
 
   // ---------------------------------------------------------------- clip recording (Phase 3)
 
-  /** Start recording a shareable clip of Now Playing (3-2-1 countdown, then `durationSec`). */
-  startClip(opts: { aspect?: ClipAspect; durationSec?: number } = {}): void {
-    const phase = this.state.clip.phase;
-    if (phase !== 'idle' && phase !== 'error') return; // one at a time
+  /** Start recording a shareable clip of the stage (3-2-1 countdown, then `durationSec`). */
+  startClip(opts: { aspect?: ClipAspect; durationSec?: number; dropAt?: number } = {}): void {
+    const s = this.state;
+    if (s.clip.phase !== 'idle' && s.clip.phase !== 'error') return; // one at a time
     const ctx = this.audio.ctx;
-    if (this.state.source !== 'file' || !ctx || !this.audio.input) {
-      this.toast('Play a track first, then record a clip', 'warn');
+    if (!s.source || !ctx || !this.audio.input) {
+      this.toast('Play something first, then record a clip', 'warn');
       return;
     }
     this.poke();
+    this.set({ screen: 'live', settings: false, mix: false });
+    const aspect = opts.aspect ?? s.clip.aspect;
+    const seconds = opts.durationSec ?? 15;
+    const size = clipSize(aspect, s.layout);
+    // Live input promises that its sound is never recorded, so those clips are always picture only.
+    const sound = s.source === 'file' && !s.visualsOnly;
+    this.clipFrom = { seconds, dropAt: opts.dropAt ?? null };
     try {
       this.clipStudio = new ClipStudio(
         ctx,
         this.audio.input,
         this.stage,
         {
-          size: clipSize(opts.aspect ?? '9:16', this.state.layout),
-          visualsOnly: this.state.visualsOnly,
-          durationSec: opts.durationSec ?? 15,
-          title: this.state.meta.title || this.state.title || 'BEAT LAB',
-          artist: this.state.meta.artist || '',
+          size,
+          visualsOnly: !sound,
+          durationSec: seconds,
+          title: s.meta.title || s.title || 'BEAT LAB',
+          artist: s.meta.artist || '',
         },
-        (s) => this.onClipState(s),
+        (c) => this.onClipState(c),
         (r) => {
-          if (r) this.set({ clip: { phase: 'preview', progress: 1, url: r.url, webm: r.webm } });
+          if (r)
+            this.set({
+              clip: { ...this.state.clip, phase: 'preview', progress: 1, url: r.url, webm: r.webm, seconds: r.seconds },
+            });
           else {
             this.discardClip();
             this.toast("Couldn't record a clip here", 'warn');
           }
         },
       );
-      this.set({ clip: { phase: 'countdown', progress: 1, url: null, webm: false } });
+      const drop = opts.dropAt !== undefined;
+      this.set({ clip: { ...NO_CLIP, phase: 'countdown', progress: 1, aspect, seconds, ...size, sound, drop } });
     } catch {
       this.clipStudio = null;
       this.toast("Couldn't record a clip here", 'warn');
@@ -463,12 +523,29 @@ export class App {
       return;
     }
     this.seek(Math.max(0, drop.time - 5));
-    this.startClip();
+    this.startClip({ dropAt: drop.time });
   }
 
-  /** Finish the current recording early (the ring hasn't filled yet). */
+  /** Change the clip's shape or sound. A video can't change halfway, so the recording starts again. */
+  remakeClip(change: { aspect?: ClipAspect; sound?: boolean }): void {
+    const { phase, aspect } = this.state.clip;
+    if (phase !== 'countdown' && phase !== 'recording') return;
+    const { seconds, dropAt } = this.clipFrom;
+    this.discardClip();
+    if (change.sound !== undefined) this.set({ visualsOnly: !change.sound });
+    if (dropAt !== null) this.seek(Math.max(0, dropAt - 5));
+    this.startClip({ aspect: change.aspect ?? aspect, durationSec: seconds, dropAt: dropAt ?? undefined });
+  }
+
+  /** The canvas a clip is being recorded from, to show on the recording screen. */
+  get clipView(): HTMLCanvasElement | null {
+    return this.clipStudio?.view ?? null;
+  }
+
+  /** Finish the recording early, or call it off while it is still counting in. */
   stopClip(): void {
-    this.clipStudio?.stop();
+    if (this.state.clip.phase === 'countdown') this.discardClip();
+    else this.clipStudio?.stop();
   }
 
   clipShare(): void {
@@ -482,14 +559,15 @@ export class App {
   discardClip(): void {
     this.clipStudio?.dispose();
     this.clipStudio = null;
-    this.set({ clip: { phase: 'idle', progress: 0, url: null, webm: false } });
+    this.set({ clip: { ...NO_CLIP, aspect: this.state.clip.aspect } });
   }
 
   /** Per-frame state update from the studio, throttled so the ring is smooth without churning state. */
   private onClipState(s: ClipState): void {
+    if (s.phase === 'preview') return; // the finished clip comes with its video, in one step
     const cur = this.state.clip;
     if (cur.phase === s.phase && Math.abs(cur.progress - s.progress) < 0.02) return;
-    this.set({ clip: { phase: s.phase, progress: s.progress, url: cur.url, webm: s.webm } });
+    this.set({ clip: { ...cur, phase: s.phase, progress: s.progress, webm: s.webm } });
   }
 
   /** Drive the offscreen clip stage from the same frame the main stage used. */
@@ -563,7 +641,10 @@ export class App {
         if (this.songKey === key) this.set({ playing: false });
       });
     }
+    this.deckId = deck.id;
     this.set({
+      // An opened file goes straight to the stage; a library song only does when it was picked.
+      ...(deck.id === null ? { screen: 'live' as const, settings: false } : {}),
       source: 'file',
       playing: true,
       title: lib?.title || file.name,
@@ -587,13 +668,13 @@ export class App {
     }
     const meta = this.metaFrom(tags, file, lib);
     this.setMeta(meta);
-    void this.cover.load(tags.pic).then((ok) => {
-      if (ok && this.songKey === key) {
-        this.set({ hasArt: true });
-        // Tint the dimension toward the cover's inks (unless the viewer turned that off).
-        this.stage.tracker.setPalette(this.state.coverColours ? this.cover.palette : null);
-        this.drawCover();
-      }
+    // The quick reader only knows MP3, M4A and FLAC; the library kept the cover of the other formats too.
+    void Promise.resolve(tags.pic ?? lib?.art?.()).then(async (pic) => {
+      if (this.songKey !== key || !(await this.cover.load(pic)) || this.songKey !== key) return;
+      this.set({ hasArt: true });
+      // Tint the dimension toward the cover's inks (unless the viewer turned that off).
+      this.stage.tracker.setPalette(this.state.coverColours ? this.cover.palette : null);
+      this.drawCover();
     });
     if (lrc) this.loadLrcFile(lrc);
     else if (this.state.lyricsOnline) {
@@ -668,8 +749,7 @@ export class App {
     this.audio.setMonitor(false);
     src.onEnded = () => {
       if (this.live !== src) return;
-      this.stopSources();
-      this.set({ source: null, playing: false });
+      this.stopLive();
       this.toast(kind === 'tab' ? 'Tab sharing stopped' : 'Microphone disconnected', 'warn');
     };
     this.set({
@@ -678,16 +758,29 @@ export class App {
       requesting: null,
       micDenied: kind === 'mic' ? false : this.state.micDenied,
     });
+    this.deckId = null;
     const key = `${kind}:${Date.now()}`;
     this.beginRun(key, this.state.screen === 'cover');
     void this.ai.analyzeLive(ctx, this.audio.input, key);
     this.setMeta(
       kind === 'mic'
-        ? { title: 'Microphone', artist: 'Live input', fmt: 'LIVE' }
-        : { title: 'Shared tab', artist: src.label || 'Live tab audio', fmt: 'LIVE' },
+        ? { title: 'Live from the mic', artist: 'Live input', fmt: 'LIVE' }
+        : { title: 'Live from a tab', artist: src.label || 'Live tab audio', fmt: 'LIVE' },
     );
     this.setLyrics(null, '');
-    if (this.state.screen === 'cover') this.leaveCover();
+    if (this.state.screen === 'cover' && !this.state.settings) this.leaveCover();
+    else this.set({ screen: 'live', settings: false });
+  }
+
+  /** Stop listening and let go of the microphone or the shared tab. */
+  stopLive(): void {
+    if (!this.live) return;
+    this.stopClip(); // keeps what was recorded so far, and leaves a finished clip alone
+    this.stopSources();
+    this.songKey = '';
+    this.setMeta({});
+    this.set({ source: null, playing: false, mood: null, bpm: 0, aiActive: false });
+    if (this.state.screen === 'live') this.set({ screen: 'input' });
   }
 
   togglePlay(): void {
@@ -773,15 +866,16 @@ export class App {
       const lines = hit ? parseLRC(hit.syncedLyrics) : [];
       if (hit && lines.length) {
         this.setLyrics(lines, 'LRCLIB');
-        this.toast('Synced lyrics: ' + (hit.artistName ? hit.artistName + ' — ' : '') + (hit.trackName || q.title));
+        if (this.watching)
+          this.toast('Synced lyrics: ' + (hit.artistName ? hit.artistName + ' — ' : '') + (hit.trackName || q.title));
       } else {
         this.set({ lyricSrc: '' });
-        this.toast('No synced lyrics found. Drop the song with its .lrc file.', 'warn');
+        if (this.watching) this.toast('No synced lyrics found. Drop the song with its .lrc file.', 'warn');
       }
     } catch {
       if (stale()) return;
       this.set({ lyricSrc: '' });
-      this.toast("Couldn't reach the lyrics service. Drop the song with its .lrc file.", 'warn');
+      if (this.watching) this.toast("Couldn't reach the lyrics service. Drop the song with its .lrc file.", 'warn');
     }
   }
 
@@ -854,6 +948,10 @@ export class App {
     this.toast(`Visuals delayed ${v} ms`);
   }
 
+  setSync(ms: number): void {
+    this.set({ syncMs: Math.max(0, Math.min(MAX_DELAY_MS, Math.round(ms))) });
+  }
+
   toggleSyncAuto(): void {
     this.set({ syncMs: this.state.syncMs === null ? this.syncDelay() : null });
   }
@@ -888,6 +986,11 @@ export class App {
     if (this.state.idle) this.set({ idle: false });
   }
 
+  /** The stage is what is being looked at: no page over it, and no clip being made from it. */
+  private get watching(): boolean {
+    return onStage(this.state) && this.state.clip.phase === 'idle';
+  }
+
   toast(msg: string, tone: 'info' | 'warn' = 'info'): void {
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.set({ toast: { msg, tone } });
@@ -898,9 +1001,10 @@ export class App {
 
   private frame(t: number): void {
     const dt = Math.min(0.05, Math.max(0.001, (t - this.last) / 1000));
-    this.last = t;
     const s = this.state;
     const isLive = s.playing && s.source !== null && this.audio.running;
+    if (isLive) this.heard += (t - this.last) / 1000;
+    this.last = t;
     const live = this.features.update(t, dt, {
       live: isLive,
       playing: s.playing,
@@ -913,16 +1017,16 @@ export class App {
       if (lf.snare) this.stats.snares++;
     }
     this.stats.intensity = lf.intensity;
-    if (s.screen === 'live') this.onMood(lf, dt, t);
+    if (s.source) this.onMood(lf, dt, t);
     this.drive(lf, t, dt, s);
 
     const delay = this.syncDelay();
     const a = this.sync.apply(live, t, delay);
     const st = this.state;
-    // The library screen fully covers the stage, so painting it there is wasted work — skip all
-    // drawing while it's hidden (the biggest battery saving in 1.4). Audio analysis, mood and the
-    // mini-player meter above keep running; only the canvas goes quiet.
-    const draw = st.screen !== 'library';
+    // Every other page fully covers the stage, so painting it there is wasted work: skip all drawing
+    // while it's hidden (the biggest battery saving in 1.4). Audio analysis, mood and the player bar
+    // above keep running; only the canvas goes quiet.
+    const draw = (onStage(st) || st.leaving) && st.clip.phase !== 'preview';
     const songT = this.songTime();
     const frameArg: StageFrame = {
       a,
@@ -1028,6 +1132,8 @@ export class App {
     this.feedLook(dec.mood, dec.bpm || this.mood.profile?.clockBpm || 0, t);
     this.lyrics.retime();
     this.set({ mood: dec.mood, bpm: dec.bpm });
+    this.noteMood(dec.mood, false);
+    if (!this.watching) return; // the other pages show the mood on their own
     if (dec.first)
       this.toast(`Quick mood read: ${look.label}${dec.bpm ? ` · ${dec.bpm} BPM` : ''}${this.backgroundNote()}`);
     else if (prev !== dec.mood) this.toast('Mood shifted: ' + look.label);
@@ -1055,8 +1161,15 @@ export class App {
     });
     this.lyrics.retime();
     this.set({ mood: r.mood, aiActive: true });
+    this.noteMood(r.mood, true);
+    if (!this.watching) return;
     if (firstAi) this.toast(`AI mood: ${look.label}${this.backgroundNote()}`);
     else if (prev !== r.mood) this.toast('AI mood shifted: ' + look.label);
+  }
+
+  /** Let the library remember what this song reads as. */
+  private noteMood(mood: MoodId, ai: boolean): void {
+    if (this.deckId) this.queueHooks?.mood(this.deckId, mood, ai);
   }
 
   /** The new background's name for a mood message; Band mode has its own set instead of a background. */
@@ -1076,7 +1189,7 @@ export class App {
     if (!this.state.playing || this.state.quality !== 'auto' || t - this.perfT < 2000) return;
     this.perfT = t;
     // Say so once, but never on top of a message that is still being read.
-    if (this.lowered === 'untold' && !this.state.toast) {
+    if (this.lowered === 'untold' && !this.state.toast && this.watching) {
       this.lowered = 'told';
       this.toast('Lowered quality to keep it smooth', 'warn');
     }
@@ -1112,15 +1225,14 @@ export class App {
       up.scrub = Math.floor(cur);
       up.scrubMax = Math.max(1, Math.floor(d));
     } else if (s.source === 'mic' || s.source === 'tab') {
-      timeL = 'LIVE';
-      timeR = s.playing ? Math.max(-90, Math.round(f.db)) + ' DB' : 'PAUSED';
+      timeL = formatTime(this.heard).replace(/^0/, '');
     }
     Object.assign(up, { timeL, timeR });
     let status: AppState['status'] = 'ready';
     if (s.source) status = !s.playing ? 'paused' : f.silent ? 'no-signal' : 'listening';
     else if (s.micDenied) status = 'blocked';
     up.status = status;
-    up.idle = s.autoHide && s.playing && s.screen === 'live' && !s.drawer && !s.card && t - this.lastInput > 2500;
+    up.idle = s.autoHide && s.playing && onStage(s) && !s.card && s.clip.phase === 'idle' && t - this.lastInput > 2500;
     up.flashes = this.stage.flashes.count(t);
     up.clamps = this.stage.clamp.clamps;
     up.suspended = s.playing && this.audio.ctx?.state === 'suspended';
@@ -1135,16 +1247,19 @@ export class App {
     this.poke();
     if (e.key === 'Escape') {
       if (s.card) this.set({ card: null });
-      else if (s.drawer) this.set({ drawer: false });
+      else if (s.clip.phase === 'countdown' || s.clip.phase === 'recording') this.stopClip();
+      else if (s.clip.phase === 'preview')
+        return; // a finished clip only goes when it is discarded
+      else if (s.settings) this.set({ settings: false });
       else if (s.mix && s.screen === 'live') this.set({ mix: false });
-      else if (s.screen === 'library') this.set({ screen: s.source ? 'live' : 'cover' });
+      else if (s.screen === 'library' || s.screen === 'input') this.openStage();
       else if (s.clean) this.set({ clean: false });
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (!s.shortcuts || tag === 'INPUT' || tag === 'TEXTAREA' || s.card) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (s.screen !== 'live') return;
+    if (s.screen !== 'live' || s.clip.phase !== 'idle') return;
     switch (key) {
       case ' ':
         if (tag === 'BUTTON') return;
@@ -1182,7 +1297,7 @@ export class App {
         this.toast(this.state.fx.lyrics ? 'Lyrics on' : 'Lyrics off');
         break;
       case 's':
-        this.set({ drawer: !s.drawer });
+        this.set({ settings: !s.settings });
         break;
       case 'o':
         this.openFilePicker();

@@ -4,6 +4,9 @@ import type { SongProfile } from '../analysis/mood';
 import type { Analysis, AppState, Features, MoodId, Quality } from '../types';
 import { easeInOutCubic, slam } from '../util/math';
 import type { DrawContext } from './context';
+import { crew3d } from './crew3d/host';
+import { LINES } from './crew3d/lineup';
+import { Bandstand, bandCuts } from './layers/bandstand';
 import { Burst } from './layers/burst';
 import { Crew } from './layers/crew';
 import { Hits, type StageBox } from './layers/hits';
@@ -32,6 +35,8 @@ export interface StageFrame {
   drawLyrics: (c: CanvasRenderingContext2D, D: Dim, k: number, kick: number) => void;
   /** Envelope for the string's jitter (first standing-wave mode). */
   envelope: Float32Array;
+  /** Share of the stage height covered by the player bar, so the band stands above it. */
+  inset: number;
 }
 
 type Eased = { bg: number; word: number; towers: number };
@@ -64,6 +69,9 @@ export class Stage {
   private camKick = 0;
   private camDir = 0;
   private panels: Panel[] | null = null;
+  /** Band mode: which set of close-ups is up, or -1 for the whole band. */
+  private bandCut = -1;
+  private inset = -1;
   private layoutIdx = -1;
   private lastCut = -9999;
   private cutT = -9999;
@@ -75,6 +83,7 @@ export class Stage {
   /** Per (dimension, swap, cover palette) tinted dimension, so nothing is allocated per frame. */
   private readonly tintCache = new Map<string, Dim>();
   private sceneAttr = '';
+  private castAttr = '';
   /** Time of the last beat the viewer saw (drives the strip LED). */
   lastBeatSeen = -9999;
 
@@ -86,6 +95,7 @@ export class Stage {
   readonly rings = new Rings();
   readonly burst = new Burst();
   readonly crew = new Crew();
+  private readonly bandstand = new Bandstand();
   readonly hits = new Hits();
   readonly flashes = new FlashBudget();
   readonly clamp = new LuminanceClamp();
@@ -118,6 +128,11 @@ export class Stage {
       }
     }
     this.k = dpr;
+  }
+
+  /** The visible canvas's context, to tell the live stage from a clip stage in shared callbacks. */
+  get context(): CanvasRenderingContext2D {
+    return this.ctx;
   }
 
   static qualityScale(q: Quality, auto: number): number {
@@ -168,9 +183,17 @@ export class Stage {
       this.hits.spawnSplat(t, box);
       this.hits.spawnStreak(t, box);
     }
-    if (f.strong && s.fx.cuts && !calm && dim >= 2 && t - this.lastCut >= 450 && Math.random() < 0.25 + 0.48 * tr)
-      this.cut(t, s.strict);
-    if (this.panels && t - this.lastCut > 4000) this.panels = null;
+    if (s.stageMode === 'band') {
+      this.panels = null;
+      if (this.bandCut >= 0 && f.beat && t - this.lastCut > 1700) this.bandCut = -1;
+      else if (f.strong && s.fx.cuts && !calm && t - this.lastCut >= 5000 && Math.random() < 0.2 + 0.4 * tr)
+        this.cutBand(t, s);
+      if (this.bandCut >= 0 && t - this.lastCut > 4000) this.bandCut = -1;
+    } else {
+      if (f.strong && s.fx.cuts && !calm && dim >= 2 && t - this.lastCut >= 450 && Math.random() < 0.25 + 0.48 * tr)
+        this.cut(t, s.strict);
+      if (this.panels && t - this.lastCut > 4000) this.panels = null;
+    }
     if (f.strong && s.fx.letters && !calm && LY.letters && t - this.hits.lastLetter > 1200 && tr > 0.3)
       this.hits.spawnLetter(t, box);
   }
@@ -192,6 +215,17 @@ export class Stage {
   }
 
   /**
+   * Cut the band into close-ups. The bright paper gutters lift the whole frame's brightness, so this
+   * needs a flash from the budget and never comes more than once in five seconds.
+   */
+  private cutBand(t: number, s: AppState): void {
+    if (!this.flashes.take(t, s.strict)) return;
+    this.bandCut = Math.floor(Math.random() * bandCuts(s.layout === 'mobile'));
+    this.cutT = t;
+    this.lastCut = t;
+  }
+
+  /**
    * The scripted drop landing (docs/ROADMAP.md §2.3): a hard impact on Static Bloom — plate + camera
    * kick and a spark burst, with a budgeted white flash. Calm mode cuts without the flash. The hard
    * dimension jump itself is the caller's (App → DimensionDirector.reset), so there's no wipe.
@@ -205,6 +239,8 @@ export class Stage {
     this.lastCut = t;
     this.cutFlash = !calm && this.flashes.take(t, strict);
     this.invertOK = this.cutFlash;
+    // In Band mode the drop is where the close-ups belong.
+    if (this.cutFlash && this.inset >= 0) this.bandCut = 0;
   }
 
   private dimFor(dim: number, profile: SongProfile | null): Dim {
@@ -251,6 +287,10 @@ export class Stage {
     const mob = s.layout === 'mobile';
     const cover = s.screen === 'cover';
     const live = s.screen === 'live';
+    const band = live && s.stageMode === 'band';
+    if (!band || calm) this.bandCut = -1;
+    if (band) this.panels = null;
+    else this.inset = -1;
     const cx = W * (cover ? (mob ? 0.5 : 0.68) : mob ? 0.5 : 0.56);
     const cy = H * (mob ? 0.36 : cover ? 0.4 : 0.44);
     const md = Math.min(W, H);
@@ -310,50 +350,79 @@ export class Stage {
     sc.scale(camZ, camZ);
     sc.translate(-W / 2, -H / 2);
     const budget = LAYERS[dim];
+    const [desk, phone] = CREW_COUNT[dim];
+    const dancers = s.fx.dancers && budget.crew ? (mob ? phone : desk) : 0;
+    const crew = live && (band || s.fx.dancers) ? crew3d.get(band) : null;
+    crew?.step({
+      t,
+      dt,
+      ph: this.crew.ph,
+      bpm: this.crew.bpm,
+      mood: s.mood,
+      playing: s.playing,
+      calm,
+      pulse: f.pulse,
+      mids: f.mids,
+      songKey: fr.profile?.key ?? 'idle',
+      scene: band ? { band: s.lineup } : { dancers },
+    });
+    // What is on stage right now, for the end-to-end tests (like data-scene below).
+    const cast = !live ? '' : crew ? (band ? 'band' : '3d') : s.fx.dancers && !band && crew3d.flat ? 'flat' : '';
+    if (cast !== this.castAttr) this.canvas.dataset.crew = this.castAttr = cast;
     const ea = Math.min(1, dt * 3);
     this.eased.bg += (budget.bg - this.eased.bg) * ea;
     this.eased.word += (budget.word - this.eased.word) * ea;
     this.eased.towers += (budget.towers - this.eased.towers) * ea;
-    this.director.setDim(dim, t);
-    // The scene gets the final background strength (per-dimension base × beat breathing × budget);
-    // it doesn't compute it. Same formula the old Background used.
-    const bgAlpha = [0.14, 0.22, 0.24, 0.18][dim] * (0.75 + 0.5 * f.pulse) * this.eased.bg;
-    this.director.draw(
-      {
-        dc,
-        alpha: bgAlpha,
-        kick: this.kick,
-        rings: this.rings.list,
-        flash: () => !calm && this.flashes.take(t, s.strict),
-      },
-      t,
-    );
-    if (this.director.current !== this.sceneAttr) {
-      this.sceneAttr = this.director.current;
-      this.canvas.dataset.scene = this.sceneAttr;
+    if (band) {
+      // Eased, so the band settles when the player bar comes and goes.
+      this.inset = this.inset < 0 ? fr.inset : this.inset + (fr.inset - this.inset) * Math.min(1, dt * 6);
+      const to = { x: 0, y: 0, w: W, h: Math.round(H * (1 - this.inset)) };
+      this.bandstand.draw(dc, to.h * 0.93);
+      if (this.bandCut < 0) crew?.band(sc, to);
+    } else {
+      this.director.setDim(dim, t);
+      // The scene gets the final background strength (per-dimension base × beat breathing × budget);
+      // it doesn't compute it. Same formula the old Background used.
+      const bgAlpha = [0.14, 0.22, 0.24, 0.18][dim] * (0.75 + 0.5 * f.pulse) * this.eased.bg;
+      this.director.draw(
+        {
+          dc,
+          alpha: bgAlpha,
+          kick: this.kick,
+          rings: this.rings.list,
+          flash: () => !calm && this.flashes.take(t, s.strict),
+        },
+        t,
+      );
+      if (this.director.current !== this.sceneAttr) {
+        this.sceneAttr = this.director.current;
+        this.canvas.dataset.scene = this.sceneAttr;
+      }
+      if (this.eased.word > 0.01) this.word.draw(dc, fr.word, this.eased.word);
+      if (this.eased.towers > 0.01) drawTowers(dc, this.eased.towers);
+      drawString(dc, fr.envelope);
+      if (crew) this.crew.draw3d(dc, crew);
+      else if (s.fx.dancers && live && crew3d.flat)
+        this.crew.draw(dc, {
+          songKey: fr.profile?.key ?? 'idle',
+          count: dancers,
+          mood: s.mood as MoodId | null,
+          playing: s.playing,
+        });
     }
-    if (this.eased.word > 0.01) this.word.draw(dc, fr.word, this.eased.word);
-    if (this.eased.towers > 0.01) drawTowers(dc, this.eased.towers);
-    drawString(dc, fr.envelope);
-    if (s.fx.dancers && live) {
-      const [desk, phone] = CREW_COUNT[dim];
-      const count = budget.crew ? (mob ? phone : desk) : 0;
-      this.crew.draw(dc, {
-        songKey: fr.profile?.key ?? 'idle',
-        count,
-        mood: s.mood as MoodId | null,
-        playing: s.playing,
-      });
+    if (!band) {
+      if (!calm) this.rings.draw(dc);
+      this.burst.draw(dc);
+      if (s.fx.stamps && !calm) this.hits.drawImpacts(dc);
+      this.hits.drawSparks(dc, s.playing && live ? f.spark : 0);
+      this.hits.drawLetter(dc);
     }
-    if (!calm) this.rings.draw(dc);
-    this.burst.draw(dc);
-    if (s.fx.stamps && !calm) this.hits.drawImpacts(dc);
-    this.hits.drawSparks(dc, s.playing && live ? f.spark : 0);
-    this.hits.drawLetter(dc);
     sc.restore();
-    const vg = sc.createRadialGradient(cx, cy, md * 0.3, cx, cy, Math.hypot(W, H) * 0.62);
+    // Band mode is centred and mostly paper, so its corners are shaded less.
+    const vx = band ? W / 2 : cx;
+    const vg = sc.createRadialGradient(vx, cy, md * (band ? 0.6 : 0.3), vx, cy, Math.hypot(W, H) * 0.62);
     vg.addColorStop(0, 'rgba(5,4,8,0)');
-    vg.addColorStop(1, 'rgba(5,4,8,0.7)');
+    vg.addColorStop(1, `rgba(5,4,8,${band ? 0.45 : 0.7})`);
     sc.fillStyle = vg;
     sc.fillRect(0, 0, W, H);
     if (s.fx.grain && this.grain) {
@@ -372,7 +441,26 @@ export class Stage {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     const P = this.panels;
-    if (!P) {
+    if (band && crew && this.bandCut >= 0) {
+      const line = LINES[s.lineup];
+      const solo = line.stars[Math.floor(this.crew.ph / 8) % line.stars.length] ?? 'riso';
+      this.bandstand.panels(
+        ctx,
+        {
+          W,
+          H,
+          floor: H * (1 - this.inset),
+          k,
+          D,
+          phone: mob,
+          index: Math.min(this.bandCut, bandCuts(mob) - 1),
+          solo,
+          zoom: slamZ,
+          lyrics: s.fx.lyrics && !!s.lyricSrc,
+        },
+        (who, to, headroom) => crew.closeUp(ctx, who, to, headroom),
+      );
+    } else if (!P) {
       if (slamZ !== 1) {
         const sw = W / slamZ;
         const sh = H / slamZ;

@@ -3,6 +3,10 @@ export type MoodId = 'hype' | 'grit' | 'dreamy' | 'brooding';
 export type Layout = 'desktop' | 'tablet' | 'mobile';
 export type LyricStyle = 'stamp' | 'shake' | 'float' | 'type';
 export type MotionPref = 'system' | 'on' | 'off';
+/** What the Now Playing stage shows: the classic visuals, or the 3D band. */
+export type StageMode = 'visuals' | 'band';
+/** Band mode: four players and two dancers, or all six playing. */
+export type Lineup = 'mix' | 'full';
 export type Quality = 'auto' | 'high' | 'low';
 export type Status = 'ready' | 'listening' | 'paused' | 'no-signal' | 'blocked';
 export type CardId =
@@ -102,6 +106,10 @@ export interface AppState {
   auto: boolean;
   queued: number;
   dose: number;
+  stageMode: StageMode;
+  lineup: Lineup;
+  /** The Mix panel (look, dose, crew/lyrics/calm) is open. */
+  mix: boolean;
   toast: Toast | null;
   motion: MotionPref;
   reduce: boolean;

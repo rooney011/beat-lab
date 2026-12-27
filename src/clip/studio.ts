@@ -126,6 +126,12 @@ export class ClipStudio {
 
   // ---------------------------------------------------------------- overlay
 
+  /** Share of the picture's height the song caption takes at the bottom, so the band can stand above it. */
+  get captionShare(): number {
+    const { w, h } = this.opts.size;
+    return (w * 0.195) / h;
+  }
+
   private drawOverlay(t: number): void {
     const c = this.overlayCtx;
     const { w, h } = this.opts.size;

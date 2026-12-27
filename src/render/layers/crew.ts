@@ -4,7 +4,14 @@ import type { Features, MoodId } from '../../types';
 import { slam } from '../../util/math';
 import { hash, seededRandom } from '../../util/rand';
 import type { DrawContext } from '../context';
+import type { Crew3D } from '../crew3d/crew3d';
 import { stringY } from './string';
+
+function scratch(): CanvasRenderingContext2D {
+  const c = document.createElement('canvas').getContext('2d');
+  if (!c) throw new Error('Canvas 2D is not available');
+  return c;
+}
 
 type Pair = [number, number];
 type DanceStyle = MoodId | 'calm' | 'none';
@@ -45,22 +52,36 @@ export interface ClockInput {
 }
 
 /**
- * The ink crew: small procedural figures that dance on a beat clock.
+ * The ink crew and the beat clock they dance on. The dancers are 3D (render/crew3d); the flat ones drawn
+ * here stand in when the browser has no 3D graphics.
  * The clock is a phase-locked loop: it free-runs at the estimated tempo and every detected beat
  * pulls the phase toward the nearest whole beat (45% inside ±¼ beat, 15% outside).
  */
 export class Crew {
   /** Beat phase: integer part counts beats, fraction is the position inside the beat. */
   ph = 0;
+  /** The clock's current tempo. */
+  bpm = 120;
   private bpEMA = 0;
   private jumpBeat = -1;
   private jumpReq = false;
   private lastClockBeat = 0;
   private roster: { key: string; list: Dancer[] } | null = null;
   private readonly waveS = new Float32Array(160);
+  private ghostCtx: CanvasRenderingContext2D | null = null;
+  private tintCtx: CanvasRenderingContext2D | null = null;
+
+  /** Scratch canvases for the 3D dancers' picture and its one-ink copy, made on first use. */
+  private get ghost(): CanvasRenderingContext2D {
+    return (this.ghostCtx ??= scratch());
+  }
+  private get tint(): CanvasRenderingContext2D {
+    return (this.tintCtx ??= scratch());
+  }
 
   updateClock(dt: number, t: number, f: Features, input: ClockInput): void {
     const per = input.clockBpm ? 60 / input.clockBpm : input.bpm ? 60 / input.bpm : this.bpEMA || 0.5;
+    this.bpm = 60 / per;
     if (!input.playing || !input.live) {
       this.ph += dt / 1.6;
       return;
@@ -226,17 +247,58 @@ export class Crew {
     return p;
   }
 
+  /** Follow the sound line: dancers' feet ride a smoothed copy of it. */
+  private ride(dc: DrawContext): void {
+    const ws = this.waveS;
+    const w = dc.a.wave;
+    for (let i = 0; i < ws.length; i++) ws[i] += (w[i] - ws[i]) * 0.08;
+  }
+
+  /** Height of the line under x (0..1 across the stage), in pixels. */
+  private ground(dc: DrawContext, x: number): number {
+    const ws = this.waveS;
+    const wi = Math.min(ws.length - 1, Math.max(0, Math.round(x * (ws.length - 1))));
+    return dc.H * stringY(dc.mob) + ws[wi] * dc.H * 0.04;
+  }
+
+  /** The 3D dancers on the sound line, printed over an offset ink ghost so they sit in the comic. */
+  draw3d(dc: DrawContext, crew: Crew3D): void {
+    const { c, W, H, D, off, mob } = dc;
+    this.ride(dc);
+    const size = mob ? H * 0.145 : Math.min(H * 0.24, W * 0.15);
+    const y0 = H * stringY(mob);
+    const to = { x: 0, y: Math.round(y0 - size * 1.75), w: W, h: Math.round(size * 2.15) };
+    const g = this.ghost;
+    if (g.canvas.width !== to.w || g.canvas.height !== to.h) {
+      g.canvas.width = to.w;
+      g.canvas.height = to.h;
+    }
+    g.globalCompositeOperation = 'copy';
+    const at = { ...to, x: 0, y: 0 };
+    if (!crew.dancers(g, at, size, mob, (x) => this.ground(dc, x) - to.y)) return;
+    const s = this.tint;
+    if (s.canvas.width !== to.w || s.canvas.height !== to.h) {
+      s.canvas.width = to.w;
+      s.canvas.height = to.h;
+    }
+    s.globalCompositeOperation = 'copy';
+    s.drawImage(g.canvas, 0, 0);
+    s.globalCompositeOperation = 'source-in';
+    s.fillStyle = D.plates[0];
+    s.fillRect(0, 0, to.w, to.h);
+    c.globalAlpha = 0.75;
+    c.drawImage(s.canvas, to.x + off * 0.8, to.y - off * 0.4);
+    c.globalAlpha = 1;
+    c.drawImage(g.canvas, to.x, to.y);
+  }
+
   draw(dc: DrawContext, opts: { songKey: string; count: number; mood: MoodId | null; playing: boolean }): void {
     const { c, t, W, H, k, D, off, mob, dose, calm, f } = dc;
     const list = this.crewFor(opts.songKey);
     const slots = mob ? [0.16, 0.84, 0.5] : [0.13, 0.87, 0.26, 0.75, 0.05, 0.95];
     const style: DanceStyle = calm ? 'calm' : (opts.mood ?? 'none');
     const amp = (opts.playing ? 1 : 0.4) * (0.72 + 0.28 * dose) * (0.9 + 0.25 * f.pulse);
-    // Feet ride a smoothed copy of the string.
-    const ws = this.waveS;
-    const w = dc.a.wave;
-    for (let i = 0; i < ws.length; i++) ws[i] += (w[i] - ws[i]) * 0.08;
-    const y0 = H * stringY(mob);
+    this.ride(dc);
     const hh = H * (mob ? 0.1 : 0.13);
     const n = Math.floor(this.ph);
     const fr = this.ph - n;
@@ -260,8 +322,7 @@ export class Crew {
       }
       if (sc <= 0.01 || i >= slots.length) continue;
       const x = W * slots[i];
-      const wi = Math.min(ws.length - 1, Math.max(0, Math.round((x / W) * (ws.length - 1))));
-      const ground = y0 + ws[wi] * H * 0.04;
+      const ground = this.ground(dc, slots[i]);
       const pose = this.pose(style, fr, n, amp, t, d.flip > 0 ? 0 : 1);
       this.figure(c, x, ground, hh * d.scale * sc, pose, d, D, k, off, dc);
     }

@@ -19,6 +19,7 @@ import { findSyncedLyrics } from './lyrics/lrclib';
 import { CoverArt } from './meta/cover';
 import { guessFromFilename, readFileTags, type Tags } from './meta/tags';
 import { loadCanvasFonts } from './render/fonts';
+import { crew3d } from './render/crew3d/host';
 import { sceneDef } from './render/scenes';
 import { Stage, type StageFrame } from './render/stage';
 import { BandStrip } from './render/strip';
@@ -36,6 +37,7 @@ import type {
   Quality,
   SourceId,
   TrackMeta,
+  StageMode,
 } from './types';
 import { formatTime } from './util/math';
 
@@ -65,6 +67,9 @@ export function initialState(): AppState {
     auto: true,
     queued: -1,
     dose: 70,
+    stageMode: 'visuals',
+    lineup: 'mix',
+    mix: false,
     toast: null,
     motion: 'system',
     reduce: false,
@@ -144,6 +149,10 @@ export class App {
   onFrame: ((a: Analysis) => void) | null = null;
   /** Average frame time in ms. */
   frameMs = 16;
+  /** Share of the stage height behind the player bar, measured by the shell. */
+  dockShare = 0;
+  /** The part of it that stays when the controls hide (the bottom tab bar on small screens). */
+  tabShare = 0;
 
   private readonly strip: BandStrip;
   private playback: PlaybackEngine | null = null;
@@ -164,7 +173,8 @@ export class App {
   private q = 1;
   private perfT = 0;
   private goodFor = 0;
-  private lowered = false;
+  /** Whether quality was ever lowered, and whether the listener has been told (once). */
+  private lowered: 'no' | 'untold' | 'told' = 'no';
   private errLogged = false;
   private resizeObs: ResizeObserver | null = null;
 
@@ -488,7 +498,12 @@ export class App {
     if (!studio || st.clip.phase === 'idle' || st.clip.phase === 'preview' || st.clip.phase === 'error') return;
     // Portrait centring + the strict flash budget (clips are shared where anyone can watch), and a
     // no-op wipe so the clip never double-advances the live director's dimension wipe.
-    const clipFrame: StageFrame = { ...frame, s: { ...st, layout: 'mobile', strict: true }, wipe: () => null };
+    const clipFrame: StageFrame = {
+      ...frame,
+      s: { ...st, layout: 'mobile', strict: true },
+      wipe: () => null,
+      inset: studio.captionShare,
+    };
     studio.renderFrame(clipFrame, t);
   }
 
@@ -795,14 +810,14 @@ export class App {
     this.poke();
     this.set({ auto: false });
     this.director.pick(i, performance.now());
-    this.toast('Dimension locked: ' + DIMS[i].name);
+    this.toast('Look: ' + DIMS[i].name);
   }
 
   toggleAuto(): void {
     const on = !this.state.auto;
     this.poke();
     this.set({ auto: on });
-    this.toast(on ? 'Auto dimensions on' : 'Dimension locked: ' + DIMS[this.director.now].name);
+    this.toast(on ? 'Look: auto' : 'Look: ' + DIMS[this.director.now].name);
   }
 
   setMotion(m: MotionPref): void {
@@ -841,6 +856,20 @@ export class App {
 
   toggleSyncAuto(): void {
     this.set({ syncMs: this.state.syncMs === null ? this.syncDelay() : null });
+  }
+
+  /** Switch between the classic visuals and the 3D band. */
+  setStageMode(mode: StageMode): void {
+    if (mode === this.state.stageMode) return;
+    this.set({ stageMode: mode });
+    this.toast(mode === 'band' ? 'Band on stage' : 'Visuals on stage');
+  }
+
+  /** Band mode needs 3D graphics: without them, go back to the visuals and say why. */
+  private checkBand(): void {
+    if (this.state.stageMode !== 'band' || crew3d.status !== 'failed') return;
+    this.set({ stageMode: 'visuals' });
+    this.toast('Band mode needs 3D graphics, which this browser has turned off', 'warn');
   }
 
   fullscreen(): void {
@@ -906,6 +935,7 @@ export class App {
       word: this.giantWord(st),
       wipe: (ms) => this.director.advanceWipe(t, ms),
       envelope: this.features.sinT[0],
+      inset: this.stageInset(st),
       drawLyrics: (c, D, k, kick) => {
         if (songT < 0 || !this.lyrics.active) return;
         this.lyrics.draw({
@@ -921,6 +951,8 @@ export class App {
           style: moodLook(st.mood).lyric,
           bpm: st.bpm,
           kick,
+          floor: c.canvas.height * (c === this.stage.context ? 1 - this.dockShare : 1),
+          band: st.stageMode === 'band',
         });
       },
     };
@@ -978,6 +1010,11 @@ export class App {
     });
   }
 
+  /** Share of the stage hidden behind the player bar, or just the tab bar when the controls hide. */
+  private stageInset(s: AppState): number {
+    return s.clean || s.idle ? this.tabShare : this.dockShare;
+  }
+
   private onMood(f: Features, dt: number, t: number): void {
     const dec = this.mood.observe(f, dt, t, this.features.spectrum);
     if (!dec) return;
@@ -991,8 +1028,8 @@ export class App {
     this.feedLook(dec.mood, dec.bpm || this.mood.profile?.clockBpm || 0, t);
     this.lyrics.retime();
     this.set({ mood: dec.mood, bpm: dec.bpm });
-    const bg = sceneDef(this.stage.director.current).name;
-    if (dec.first) this.toast(`Quick mood read: ${look.label}${dec.bpm ? ` · ${dec.bpm} BPM` : ''} · ${bg} background`);
+    if (dec.first)
+      this.toast(`Quick mood read: ${look.label}${dec.bpm ? ` · ${dec.bpm} BPM` : ''}${this.backgroundNote()}`);
     else if (prev !== dec.mood) this.toast('Mood shifted: ' + look.label);
   }
 
@@ -1018,9 +1055,13 @@ export class App {
     });
     this.lyrics.retime();
     this.set({ mood: r.mood, aiActive: true });
-    const bg = sceneDef(this.stage.director.current).name;
-    if (firstAi) this.toast(`AI mood: ${look.label} · ${bg} background`);
+    if (firstAi) this.toast(`AI mood: ${look.label}${this.backgroundNote()}`);
     else if (prev !== r.mood) this.toast('AI mood shifted: ' + look.label);
+  }
+
+  /** The new background's name for a mood message; Band mode has its own set instead of a background. */
+  private backgroundNote(): string {
+    return this.state.stageMode === 'band' ? '' : ` · ${sceneDef(this.stage.director.current).name} background`;
   }
 
   private giantWord(s: AppState): string {
@@ -1034,14 +1075,16 @@ export class App {
     this.frameMs += (dt * 1000 - this.frameMs) * 0.05;
     if (!this.state.playing || this.state.quality !== 'auto' || t - this.perfT < 2000) return;
     this.perfT = t;
+    // Say so once, but never on top of a message that is still being read.
+    if (this.lowered === 'untold' && !this.state.toast) {
+      this.lowered = 'told';
+      this.toast('Lowered quality to keep it smooth', 'warn');
+    }
     if (this.frameMs > 20 && this.q > 0.5) {
       this.q = Math.max(0.5, this.q * 0.75);
       this.resize();
       this.goodFor = 0;
-      if (!this.lowered) {
-        this.lowered = true;
-        this.toast('Lowered quality to keep it smooth', 'warn');
-      }
+      if (this.lowered === 'no') this.lowered = 'untold';
     } else if (this.frameMs < 12 && this.q < 1) {
       this.goodFor += 2;
       if (this.goodFor >= 10) {
@@ -1056,6 +1099,7 @@ export class App {
   private tick(t: number, f: Features): void {
     if (t - this.uiT < 125) return;
     this.uiT = t;
+    this.checkBand();
     const s = this.state;
     const up: Partial<AppState> = {};
     let timeL = '';
@@ -1063,8 +1107,8 @@ export class App {
     if (s.source === 'file' && this.playback) {
       const cur = this.playback.currentTime;
       const d = this.playback.duration;
-      timeL = formatTime(cur);
-      timeR = '−' + formatTime(Math.max(0, d - cur));
+      timeL = formatTime(cur).replace(/^0/, '');
+      timeR = formatTime(d).replace(/^0/, '');
       up.scrub = Math.floor(cur);
       up.scrubMax = Math.max(1, Math.floor(d));
     } else if (s.source === 'mic' || s.source === 'tab') {
@@ -1092,6 +1136,7 @@ export class App {
     if (e.key === 'Escape') {
       if (s.card) this.set({ card: null });
       else if (s.drawer) this.set({ drawer: false });
+      else if (s.mix && s.screen === 'live') this.set({ mix: false });
       else if (s.screen === 'library') this.set({ screen: s.source ? 'live' : 'cover' });
       else if (s.clean) this.set({ clean: false });
       return;
@@ -1124,7 +1169,11 @@ export class App {
       case '.':
         this.nudgeSync(20);
         break;
+      case 'v':
+        this.setStageMode(s.stageMode === 'band' ? 'visuals' : 'band');
+        break;
       case 'c':
+        if (s.stageMode === 'band') break; // the band is the show here
         this.toggleFx('dancers');
         this.toast(this.state.fx.dancers ? 'Ink crew on' : 'Ink crew off');
         break;

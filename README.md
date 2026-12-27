@@ -19,13 +19,14 @@ BEAT LAB is a fully client-side music player and audio-reactive visualizer. Add 
 - **Your library, stored once.** Link a folder (Chrome/Edge) or import files anywhere; tracks and covers persist in **IndexedDB**, imported audio in the **Origin Private File System**. Tags, cover art and ReplayGain are read with `music-metadata`; covers are deduplicated by image hash and thumbnailed. Browse by album, artist, song or playlist, and search (accent-folded, in-memory).
 - **A real queue.** Shuffle (Fisher–Yates with history, so Previous walks back what actually played), repeat off/all/one, and a two-deck engine that streams from disk and crossfades between tracks. The queue and position survive a reload.
 - **Loudness levelling** to −14 LUFS: ReplayGain tags when present, otherwise a BS.1770 meter measures each track in the background. A limiter guards the ceiling.
-- **Feels like an app.** Lock-screen and media-key controls (Media Session), an installable PWA that opens offline (service worker), a responsive shell (desktop sidebar / phone bottom-tabs) with a mini player, and virtualised lists that scroll 10,000 songs at 60 fps.
+- **Feels like an app.** Lock-screen and media-key controls (Media Session), an installable PWA that opens offline (service worker), a responsive shell (desktop top bar / phone bottom-tabs) with a mini player, and virtualised lists that scroll 10,000 songs at 60 fps.
 
 ### The visualizer
 
 - **Three inputs.** Library files, the microphone, or a shared browser tab — all through one Web Audio graph into the analysers, so the picture always matches what you hear.
 - **Four "dimensions"** that step up with energy (Inkfall → Riso Heat → Pressline → Static Bloom); each step adds layers rather than turning the same ones up, and changes land on a strong beat.
 - **Mood, read on device.** A rule-based quick read lands at ~8 s; then Essentia.js MusiCNN mood classifiers run in a Web Worker and take over. Mood picks the background scene, the dancers' style and how lyrics animate.
+- **Six 3D dancers, and a band.** An original vinyl-toy crew dances on the sound line in time with the beat, in a style that follows the mood. Press `V` for **Band mode**, where they play guitar, drums, keys, congas, bass and vocals on their own printed stage ([docs/crew.md](docs/crew.md)). three.js loads only when the crew is needed, and browsers without 3D graphics get flat dancers instead.
 - **Synced lyrics** from a dropped `.lrc` or looked up on [LRCLIB](https://lrclib.net).
 
 ### See the drop coming
@@ -72,7 +73,7 @@ The controller (`src/app.ts`) runs the frame loop: read the analysers → `Featu
 
 ## Tech
 
-TypeScript (strict), Vite, Canvas 2D and the Web Audio API. The library/player screens use **Preact + `@preact/signals`**; storage is **`idb`** + OPFS; tags via **`music-metadata`**. The on-device mood model self-hosts **Essentia.js + TensorFlow.js** in a Web Worker. Everything else — beat tracking, section/drop/key detection, loudness, transition planning, ordering — is **own, deterministic TypeScript DSP**, so it's unit-tested against fixed numbers. Unit tests on Vitest; end-to-end + beat-sync regression on Playwright (Chromium).
+TypeScript (strict), Vite, Canvas 2D and the Web Audio API, with **three.js** for the 3D crew only. The library/player screens use **Preact + `@preact/signals`**; storage is **`idb`** + OPFS; tags via **`music-metadata`**. The on-device mood model self-hosts **Essentia.js + TensorFlow.js** in a Web Worker. Everything else — beat tracking, section/drop/key detection, loudness, transition planning, ordering — is **own, deterministic TypeScript DSP**, so it's unit-tested against fixed numbers. Unit tests on Vitest; end-to-end + beat-sync regression on Playwright (Chromium).
 
 ```
 src/
@@ -85,6 +86,7 @@ src/
                        loudness (BS.1770), analysis runner, Preact UI
   clip/                clip recorder (studio) + format helpers
   render/              stage, layers, scenes, patterns, safety, band strip
+    crew3d/            the 3D crew: moves, figures, instruments, lazy WebGL renderer
   ai/                  on-device mood model: resampler, mapping, Essentia worker
   lyrics/ meta/ ui/    LRC + LRCLIB, tag/cover parsing, DOM shell
 tests/  unit (Vitest) · e2e + beat-sync (Playwright) · harness · fixtures

@@ -55,6 +55,8 @@ test('shuffle plays every queued track once before repeating', async ({ page }) 
   let prev = await npTitle(page);
   seen.add(prev);
   for (let i = 0; i < 2; i++) {
+    // The player hides after 2.5 s without input, which a slow machine can reach between presses.
+    await page.mouse.move(700, 300 + i * 20);
     await page.locator('#btnNext').click();
     await expect.poll(() => npTitle(page)).not.toBe(prev);
     prev = await npTitle(page);

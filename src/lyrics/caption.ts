@@ -1,5 +1,5 @@
 import type { Dim } from '../config/dims';
-import { INK } from '../config/dims';
+import { INK, PAPER } from '../config/dims';
 import { FONT_DISPLAY, FONT_UI } from '../render/fonts';
 import type { Layout, LyricStyle } from '../types';
 import { slam } from '../util/math';
@@ -37,6 +37,7 @@ interface Box {
 interface CaptionLine extends LyricLine {
   wt?: number[] | null;
   lay?: Layout2 | null;
+  strips?: Layout2 | null;
   box?: Box | null;
 }
 
@@ -55,6 +56,10 @@ export interface CaptionFrame {
   bpm: number;
   /** Plate-kick amount 0..1, shakes the caption. */
   kick: number;
+  /** Top of the player bar in pixels; captions stay above it. */
+  floor: number;
+  /** Band mode: big tilted strips across the top, clear of the players. */
+  band: boolean;
 }
 
 /**
@@ -145,6 +150,11 @@ export class LyricsCaption {
       this.side = idx % 2 ? 1 : -1;
       this.start = t;
     }
+    if (fr.band) {
+      this.prev = null;
+      if (idx >= 0 && lt < Ls[idx].end && Ls[idx].text) this.strips(fr, Ls[idx], lt);
+      return;
+    }
     if (this.prev) {
       const p = (t - this.prev.t0) / 260;
       if (p >= 1 || calm) this.prev = null;
@@ -159,12 +169,84 @@ export class LyricsCaption {
     const pad = Math.round(fs * 0.55);
     const bw = lay.w + pad * 2;
     const bh = lay.rows * lay.lh + pad * 1.4;
-    const yc = mob ? H * 0.5 : Math.min(H * (layout === 'tablet' ? 0.56 : 0.71), H - 280 * k - bh / 2);
+    // Clear of the dancers: under the sound line, or above the burst on phones, where a card fills that space.
+    const yc = mob ? 112 * k + bh / 2 : Math.min(H * 0.77, fr.floor - 28 * k - bh / 2);
     const xc = W * 0.5 + (mob ? 0 : this.side * W * 0.05);
     line.box = { x: xc - bw / 2, y: yc - bh / 2, w: bw, h: bh, pad, fs, rot: this.side * 0.02 };
     const age = t - this.start;
     const inS = calm ? 1 : age < 160 ? 0.9 + 0.1 * slam(Math.min(1, age / 160)) : 1;
     this.box(fr, line, line.box, lt, 0, 1, false, inS);
+  }
+
+  /** Words set in the display face, wrapped to `maxW`. */
+  private stripLayout(c: CanvasRenderingContext2D, line: CaptionLine, fs: number, maxW: number): Layout2 {
+    const key = `${fs}|${maxW}`;
+    if (line.strips?.key === key) return line.strips;
+    const font = `${fs}px ${FONT_DISPLAY}`;
+    c.font = font;
+    const space = c.measureText(' ').width;
+    const items: LaidWord[] = [];
+    const widths = [0];
+    for (const { w } of line.words) {
+      const wd = c.measureText(w).width;
+      let row = widths.length - 1;
+      if (widths[row] && widths[row] + space + wd > maxW) {
+        widths.push(0);
+        row++;
+      }
+      const x = widths[row] ? widths[row] + space : 0;
+      items.push({ w, em: true, font, wd, x, row });
+      widths[row] = x + wd;
+    }
+    const lay = { key, items, rows: widths.length, lh: fs * 1.42, w: Math.max(...widths), widths };
+    line.strips = lay;
+    return lay;
+  }
+
+  /** One tilted strip per row, alternating ink and accent. Words light up as they are sung. */
+  private strips(fr: CaptionFrame, line: CaptionLine, lt: number): void {
+    const { c, t, W, H, k, D, calm } = fr;
+    const tall = H > W;
+    const maxW = W * (tall ? 0.82 : 0.7);
+    let fs = Math.round(tall ? W * 0.068 : Math.min(W * 0.044, H * 0.07));
+    let lay = this.stripLayout(c, line, fs, maxW);
+    // Long lines get smaller type rather than a wall of strips over the players.
+    while (lay.rows > (tall ? 3 : 2) && fs > 15 * k) {
+      fs = Math.round(fs * 0.86);
+      lay = this.stripLayout(c, line, fs, maxW);
+    }
+    const wt = this.times(line, fr.bpm);
+    const sung = wt.filter((x) => x <= lt).length;
+    const age = t - this.start;
+    const pad = fs * 0.4;
+    let y = (tall ? 74 : 90) * k + lay.lh / 2;
+    c.textBaseline = 'middle';
+    c.textAlign = 'left';
+    for (let row = 0; row < lay.rows; row++) {
+      const dark = row % 2 === 0;
+      const w = lay.widths[row] + pad * 2;
+      const p = calm ? 1 : Math.min(1, Math.max(0, (age - row * 70) / 180));
+      if (p <= 0) break;
+      c.save();
+      c.translate(W / 2 + (dark ? -1 : 1) * (lay.rows > 1 ? W * 0.012 : 0) + (calm ? 0 : fr.kick * 2 * k), y);
+      c.rotate(dark ? -0.03 : -0.018);
+      const z = calm ? 1 : 0.86 + 0.14 * slam(p);
+      c.scale(z, z);
+      c.fillStyle = dark ? INK : D.accent;
+      c.fillRect(-w / 2, -lay.lh / 2, w, lay.lh);
+      c.lineWidth = 3 * k;
+      c.strokeStyle = dark ? PAPER : INK;
+      c.strokeRect(-w / 2, -lay.lh / 2, w, lay.lh);
+      lay.items.forEach((it, i) => {
+        if (it.row !== row) return;
+        c.font = it.font;
+        c.globalAlpha = i < sung ? 1 : 0.38;
+        c.fillStyle = i === sung - 1 ? (dark ? '#FFE23B' : PAPER) : dark ? PAPER : INK;
+        c.fillText(it.w, -w / 2 + pad + it.x, fs * 0.04);
+      });
+      c.restore();
+      y += lay.lh * 0.94;
+    }
   }
 
   private box(

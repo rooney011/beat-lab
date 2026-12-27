@@ -75,7 +75,7 @@ test('keyboard: dimensions, settings, shortcut sheet', async ({ page }, info) =>
   await page.keyboard.press('Escape');
   await expect(page.locator('#scrim')).toBeHidden();
   await page.keyboard.press('.');
-  await expect(page.locator('.dims [data-sync-val]')).toHaveText(/ms$/);
+  await expect(page.locator('.drawer [data-sync-val]')).toHaveText(/ms$/);
   await expect.poll(() => read(page, 'a.state.syncMs')).not.toBeNull();
 });
 
@@ -110,6 +110,7 @@ test('settings survive a reload', async ({ page }) => {
   await page.goto('/?debug');
   await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
   await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
+  await page.locator('#btnMix').click();
   await page.locator('#btnCalm').click();
   await page.locator('#btnCrew').click();
   await page.waitForTimeout(500);
@@ -189,4 +190,60 @@ test('on-device model: the AI mood read takes over for a file', async ({ page },
   await expect(page.locator('#npChips')).toContainText('Mood · AI', { timeout: 60_000 });
   await expect.poll(() => read(page, 'a.state.aiActive')).toBe(true);
   await expect.poll(() => read(page, 'a.aiRead ? a.aiRead.inferenceMs >= 0 : false')).toBe(true);
+});
+
+test('Band mode: the switch and V key swap the stage, and the choice is remembered', async ({ page }, info) => {
+  const errors = watchErrors(page);
+  await page.goto('/?debug');
+  await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
+  await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
+  const stage = page.locator('#stage');
+  await expect(page.locator('#modeVisuals')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#modeBand').click();
+  await expect(page.locator('#modeBand')).toHaveAttribute('aria-pressed', 'true');
+  // The 3D crew is its own chunk; it loads and draws under the strict page CSP.
+  await expect(stage).toHaveAttribute('data-crew', 'band', { timeout: 45_000 });
+  if (info.project.name === 'desktop') {
+    await page.keyboard.press('v');
+    await expect(page.locator('#modeVisuals')).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('v');
+  }
+  await expect.poll(() => read(page, 'a.state.stageMode')).toBe('band');
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect.poll(() => read(page, 'a.state.stageMode')).toBe('band');
+  expect(errors).toEqual([]);
+});
+
+test('without 3D graphics, the flat crew dances and Band mode says why it cannot run', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith('webgl') ? null : (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+    } as typeof real;
+  });
+  await page.goto('/?debug');
+  await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
+  await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
+  await expect(page.locator('#stage')).toHaveAttribute('data-crew', 'flat');
+  await page.locator('#modeBand').click();
+  await expect(page.locator('#toastMsg')).toContainText('needs 3D graphics');
+  await expect(page.locator('#modeVisuals')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the Mix panel stays small and closes with Escape', async ({ page }) => {
+  await page.goto('/?debug');
+  await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
+  await expect.poll(() => read(page, 'a.state.screen')).toBe('live');
+  const mix = page.locator('#mix');
+  await expect(mix).toBeHidden();
+  await page.locator('#btnMix').click();
+  await expect(mix).toBeVisible();
+  const box = await mix.boundingBox();
+  expect(box!.width).toBeLessThanOrEqual(370);
+  expect(box!.height).toBeLessThanOrEqual(270);
+  await page.getByRole('radio', { name: 'Riso Heat' }).click();
+  await expect(page.locator('#lookName')).toHaveText('Riso Heat');
+  await page.keyboard.press('Escape');
+  await expect(mix).toBeHidden();
 });

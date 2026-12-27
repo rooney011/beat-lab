@@ -76,38 +76,49 @@ export function finishLines(lines: LyricLine[]): LyricLine[] {
   return lines;
 }
 
-/**
- * Word reveal times for a line. Known word times are kept; gaps are interpolated; lines with no
- * word timing are spread over 70% of the line, snapped to an eighth-note grid at the song's tempo.
- */
-export function wordTimes(line: LyricLine, bpm: number): number[] {
-  const n = line.words.length;
-  const grid = 60 / (bpm || 120) / 2;
-  const span = Math.min(Math.max(0.3, line.end - line.t) * 0.7, n * grid);
-  const out: number[] = line.words.map((w) => w.t ?? NaN);
-  const known = out.some((x) => !Number.isNaN(x));
-  if (!known) {
-    for (let i = 0; i < n; i++) out[i] = line.t + Math.round((span * i) / Math.max(1, n) / grid) * grid;
-  } else {
-    for (let i = 0; i < n; i++) {
-      if (!Number.isNaN(out[i])) continue;
-      let a = -1;
-      let b = -1;
-      for (let j = i - 1; j >= 0; j--)
-        if (line.words[j].t !== null) {
-          a = j;
-          break;
-        }
-      for (let j = i + 1; j < n; j++)
-        if (line.words[j].t !== null) {
-          b = j;
-          break;
-        }
-      if (a >= 0 && b >= 0) out[i] = out[a] + ((out[b] - out[a]) * (i - a)) / (b - a);
-      else if (a >= 0) out[i] = out[a] + (i - a) * grid;
-      else out[i] = line.t;
-    }
+/** Roughly how many syllables a word takes to sing: vowel groups, or letters in scripts without them. */
+export function syllables(word: string): number {
+  const w = word.normalize('NFD').toLowerCase();
+  if (/[a-z]/.test(w)) {
+    const core = w.replace(/[^a-z]/g, '').replace(/([^aeiouyl])e[sd]?$/, '$1');
+    return Math.max(1, (core.match(/[aeiouy]+/g) ?? []).length);
   }
-  for (let i = 1; i < n; i++) if (out[i] < out[i - 1]) out[i] = out[i - 1];
+  if (/[а-яё]/.test(w)) return Math.max(1, (w.match(/[аеёиоуыэюя]/g) ?? []).length);
+  // Other scripts: about one per letter, less the ones a virama joins to the next.
+  const letters = (w.match(/\p{L}/gu) ?? []).length;
+  const joined = (w.match(/[\u094d\u09cd\u0a4d\u0acd\u0b4d\u0bcd\u0c4d\u0ccd\u0d4d]/g) ?? []).length;
+  return Math.max(1, letters - joined);
+}
+
+/** The singing pace a sheet suggests, in seconds a syllable, from how long its lines have. */
+export function songPace(lines: LyricLine[]): number {
+  const each = lines
+    .filter((l) => l.words.length)
+    .map((l) => ((l.end - l.t) * 0.65) / l.words.reduce((n, w) => n + syllables(w.w), 0))
+    .sort((a, b) => a - b);
+  return Math.max(0.12, Math.min(0.45, each[each.length >> 1] ?? 0.25));
+}
+
+/**
+ * When each word of a line lights up. Known times are kept and the gaps between them filled evenly; the
+ * rest follow at `pace` seconds a syllable, sped up if the line would not fit before the next one.
+ */
+export function wordTimes(line: LyricLine, pace: number): number[] {
+  const { words } = line;
+  const syl = words.map((w) => syllables(w.w));
+  const out = words.map((w) => w.t ?? NaN);
+  if (out.length && Number.isNaN(out[0])) out[0] = line.t;
+  const total = syl.reduce((a, b) => a + b, 0);
+  const step = words.some((w) => w.t !== null)
+    ? pace
+    : Math.min(pace, (Math.max(0.3, line.end - line.t) * 0.9) / total);
+  for (let i = 1; i < out.length; i++) {
+    if (!Number.isNaN(out[i])) continue;
+    let next = i;
+    while (next < out.length && Number.isNaN(out[next])) next++;
+    const from = i - 1;
+    out[i] = next < out.length ? out[from] + (out[next] - out[from]) / (next - from) : out[from] + syl[from] * step;
+  }
+  for (let i = 1; i < out.length; i++) if (out[i] < out[i - 1]) out[i] = out[i - 1];
   return out;
 }

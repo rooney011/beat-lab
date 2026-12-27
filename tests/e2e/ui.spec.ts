@@ -112,6 +112,16 @@ test('a song dropped with its .lrc uses the file, not the lookup', async ({ page
   expect(lookups).toBe(0);
 });
 
+test('looked-up lyrics are fitted to the song in the background', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await page.goto('/?debug');
+  await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));
+  await expect(page.locator('#npChips')).toContainText('Lyrics · LRCLIB');
+  await expect.poll(() => read(page, 'a.lyrics.fitted'), { timeout: 30_000 }).toBe(true);
+  expect(errors.filter((e) => /worker|Content Security/i.test(e))).toEqual([]);
+});
+
 test('settings survive a reload', async ({ page }) => {
   await page.goto('/?debug');
   await page.locator('#file').setInputFiles(fixture('audio/hype-128.flac'));

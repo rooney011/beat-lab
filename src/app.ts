@@ -15,6 +15,7 @@ import { DIMS } from './config/dims';
 import { MOODS, moodLook } from './config/moods';
 import { LyricsCaption } from './lyrics/caption';
 import { parseLRC, type LyricLine } from './lyrics/lrc';
+import { fitToVoice } from './lyrics/listen';
 import { findSyncedLyrics } from './lyrics/lrclib';
 import { CoverArt } from './meta/cover';
 import { guessFromFilename, readFileTags, type Tags } from './meta/tags';
@@ -191,6 +192,8 @@ export class App {
   private live: LiveSource | null = null;
   private lyricsAbort: AbortController | null = null;
   private pendingLrc: File | null = null;
+  /** The file being played and its length, for fitting lyrics to the voice in it. */
+  private song: { file: File; duration: number } | null = null;
   private songKey = '';
   private sysReduce = false;
   private last = 0;
@@ -249,7 +252,6 @@ export class App {
     this.drawCover();
     void loadCanvasFonts().then(() => {
       this.stage.word.invalidate();
-      this.lyrics.retime();
       this.drawCover();
     });
     this.alive = true;
@@ -655,6 +657,7 @@ export class App {
     });
     this.beginRun(key, false);
     this.setLyrics(null, '');
+    this.song = null;
     const guess = guessFromFilename(file.name);
     this.setMeta(this.metaFrom({}, file, lib));
     void this.ai.analyzeFile(ctx, file, key);
@@ -676,6 +679,7 @@ export class App {
       this.stage.tracker.setPalette(this.state.coverColours ? this.cover.palette : null);
       this.drawCover();
     });
+    this.song = { file, duration };
     if (lrc) this.loadLrcFile(lrc);
     else if (this.state.lyricsOnline) {
       // Prefer the library's resolved tags (the OPFS copy's own tags are the same, its name is not).
@@ -833,6 +837,14 @@ export class App {
     this.set({ lyricSrc: lines && lines.length ? src : '' });
   }
 
+  /** Move the word times onto the singer, once the song has been listened to in the background. */
+  private async fitLyrics(lines: LyricLine[], movable: boolean, signal: AbortSignal): Promise<void> {
+    if (!this.song) return;
+    const { file, duration } = this.song;
+    const fitted = await fitToVoice(file, lines, { duration, movable, signal });
+    if (fitted && !signal.aborted) this.lyrics.refit(fitted);
+  }
+
   private loadLrcFile(f: File): void {
     const key = this.songKey;
     f.text()
@@ -844,7 +856,10 @@ export class App {
           return;
         }
         this.lyricsAbort?.abort();
+        this.lyricsAbort = new AbortController();
         this.setLyrics(lines, 'LRC file');
+        // The listener's own file: trust where it puts the lines, and only place the words.
+        void this.fitLyrics(lines, false, this.lyricsAbort.signal);
         this.toast(`Lyrics loaded: ${this.lyrics.count} synced lines`);
       })
       .catch(() => this.toast("Couldn't read that .lrc file", 'warn'));
@@ -866,6 +881,7 @@ export class App {
       const lines = hit ? parseLRC(hit.syncedLyrics) : [];
       if (hit && lines.length) {
         this.setLyrics(lines, 'LRCLIB');
+        void this.fitLyrics(lines, true, ac.signal);
         if (this.watching)
           this.toast('Synced lyrics: ' + (hit.artistName ? hit.artistName + ' — ' : '') + (hit.trackName || q.title));
       } else {
@@ -1053,7 +1069,6 @@ export class App {
           layout: st.layout,
           calm: st.reduce,
           style: moodLook(st.mood).lyric,
-          bpm: st.bpm,
           kick,
           floor: c.canvas.height * (c === this.stage.context ? 1 - this.dockShare : 1),
           band: st.stageMode === 'band',
@@ -1130,7 +1145,6 @@ export class App {
     const look = MOODS[dec.mood];
     const prev = this.state.mood;
     this.feedLook(dec.mood, dec.bpm || this.mood.profile?.clockBpm || 0, t);
-    this.lyrics.retime();
     this.set({ mood: dec.mood, bpm: dec.bpm });
     this.noteMood(dec.mood, false);
     if (!this.watching) return; // the other pages show the mood on their own
@@ -1159,7 +1173,6 @@ export class App {
       arousal: r.arousal,
       valence: r.valence,
     });
-    this.lyrics.retime();
     this.set({ mood: r.mood, aiActive: true });
     this.noteMood(r.mood, true);
     if (!this.watching) return;
